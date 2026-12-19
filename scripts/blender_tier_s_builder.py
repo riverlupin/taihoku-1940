@@ -728,15 +728,15 @@ def render_landmark_views(col, out_dir: str, width: int, height: int, landmark_k
         ]
     elif landmark_key == "prefectural_hall":
         shots = [
-            ("01_hero_3q.png", Vector((center.x - radius * 1.65, center.y - radius * 1.65, max(16.0, extent.z * 0.62))), center + Vector((-2, 2, 4))),
-            ("02_front_elev.png", Vector((center.x + radius * 0.25, center.y - radius * 2.10, max(14.0, extent.z * 0.55))), center + Vector((0, 0, 4))),
-            ("03_aerial_iso.png", Vector((center.x - radius * 1.45, center.y - radius * 1.45, radius * 1.28)), center + Vector((0, 0, 4))),
+            ("01_hero_3q.png", Vector((center.x - radius * 2.05, center.y - radius * 2.05, max(20.0, extent.z * 0.72))), center + Vector((-1, 2, 5))),
+            ("02_front_elev.png", Vector((center.x + radius * 0.20, center.y - radius * 2.40, max(16.0, extent.z * 0.62))), center + Vector((0, 0, 5))),
+            ("03_aerial_iso.png", Vector((center.x - radius * 1.75, center.y - radius * 1.75, radius * 1.50)), center + Vector((0, 0, 4))),
         ]
     else:
         shots = [
-            ("01_hero_3q.png", Vector((center.x - radius * 1.72, center.y - radius * 1.62, max(12.0, extent.z * 0.62))), center + Vector((-3, -2, 4))),
-            ("02_front_elev.png", Vector((center.x, center.y - radius * 2.15, max(10.0, extent.z * 0.52))), center + Vector((0, 0, 4))),
-            ("03_aerial_iso.png", Vector((center.x - radius * 1.55, center.y - radius * 1.55, radius * 1.25)), center + Vector((0, 0, 4))),
+            ("01_hero_3q.png", Vector((center.x - radius * 2.15, center.y - radius * 2.05, max(14.0, extent.z * 0.72))), center + Vector((-2, -2, 5))),
+            ("02_front_elev.png", Vector((center.x, center.y - radius * 2.50, max(12.0, extent.z * 0.60))), center + Vector((0, 0, 5))),
+            ("03_aerial_iso.png", Vector((center.x - radius * 1.85, center.y - radius * 1.85, radius * 1.50)), center + Vector((0, 0, 4))),
         ]
 
     rendered = []

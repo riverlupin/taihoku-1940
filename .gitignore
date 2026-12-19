@@ -7,4 +7,5 @@ coverage/
 .env*
 !.env.example
 assets_3d/
-
+__pycache__/
+*.pyc
