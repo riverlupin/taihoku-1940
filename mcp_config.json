@@ -51,9 +51,7 @@
     "blender-headless": {
       "command": "uvx",
       "args": [
-        "--from",
-        "git+https://github.com/sandraschi/blender-mcp",
-        "blender-mcp"
+        "mcp-for-blender"
       ],
       "env": {
         "BLENDER_EXECUTABLE": "/usr/bin/blender"
