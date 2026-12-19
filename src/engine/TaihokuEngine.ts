@@ -114,6 +114,7 @@ export class TaihokuEngine {
   private readonly _skyDay = new THREE.Color('#CFDCE5');
   private readonly _skyDusk = new THREE.Color('#C49573');
   private readonly _skyNight = new THREE.Color('#0B111E');
+  private readonly _sunDir = new THREE.Vector3(-420, 260, 250).normalize();
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks) {
     this.container = container;
@@ -147,15 +148,19 @@ export class TaihokuEngine {
     this.scene.background = this._skyDay.clone();
     this.scene.fog = new THREE.FogExp2('#DCE3E8', 0.00042);
 
-    // Physical Zenith-to-Horizon Atmospheric Sky Dome (eliminates flat uniform sky backdrop)
+    // Physical Rayleigh/Mie Atmospheric Sky Dome with procedural soft cumulus clouds
     this.skyDomeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
       uniforms: {
-        uTopColor: { value: new THREE.Color('#7ca3c7') },
-        uHorizonColor: { value: new THREE.Color('#d8e2e8') },
+        uTopColor: { value: new THREE.Color('#5a8bbd') },
+        uHorizonColor: { value: new THREE.Color('#dbe5ec') },
         uGroundColor: { value: new THREE.Color('#9ea59d') },
+        uSunDir: { value: this._sunDir.clone() },
+        uSunColor: { value: new THREE.Color('#fff2d2') },
+        uCloudStrength: { value: 0.55 },
+        uTime: { value: 0.0 },
       },
       vertexShader: `
         varying vec3 vWorldPos;
@@ -169,12 +174,61 @@ export class TaihokuEngine {
         uniform vec3 uTopColor;
         uniform vec3 uHorizonColor;
         uniform vec3 uGroundColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uCloudStrength;
+        uniform float uTime;
         varying vec3 vWorldPos;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          for (int i = 0; i < 3; i++) {
+            v += amp * noise2(p);
+            p *= 2.07;
+            amp *= 0.5;
+          }
+          return v;
+        }
+
         void main() {
-          float h = normalize(vWorldPos).y;
+          vec3 dir = normalize(vWorldPos);
+          float h = dir.y;
           vec3 col = h >= 0.0
-            ? mix(uHorizonColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.55))
+            ? mix(uHorizonColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.52))
             : mix(uHorizonColor, uGroundColor, clamp(-h * 4.0, 0.0, 1.0));
+
+          if (h > 0.0) {
+            // Soft Mie sun glow + subtle sun disc
+            float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+            col += uSunColor * pow(sunDot, 12.0) * 0.24 * uCloudStrength;
+            col += uSunColor * smoothstep(0.9985, 0.9996, sunDot) * 0.85 * uCloudStrength;
+
+            // Drifting 3-octave FBM cumulus cloud layer
+            vec2 uv = dir.xz / max(h + 0.22, 0.22) * 1.45 + vec2(uTime * 0.008, uTime * 0.004);
+            float n = fbm(uv);
+            float cloudMask = smoothstep(0.50, 0.78, n) * smoothstep(0.02, 0.24, h);
+            vec3 cloudCol = mix(uHorizonColor * 1.04, vec3(0.97, 0.97, 0.96), 0.65);
+            col = mix(col, cloudCol, cloudMask * uCloudStrength * 0.62);
+          }
+
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -187,7 +241,7 @@ export class TaihokuEngine {
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.26;
+    this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
 
     // 3. Camera & OrbitControls
@@ -210,7 +264,7 @@ export class TaihokuEngine {
       if (this.flight) this.flight.active = false;
     });
 
-    // 4. Physical Three-Point + Taipei Basin Atmospheric Lighting
+    // 4. Physical Three-Point + Taipei Basin Atmospheric Lighting (tight camera-following shadows!)
     this.hemiLight = new THREE.HemisphereLight('#dce7f2', '#6a6156', 0.72);
     this.scene.add(this.hemiLight);
 
@@ -219,17 +273,18 @@ export class TaihokuEngine {
     if (!this.isSoftwareGl) {
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(2048, 2048);
-      this.sunLight.shadow.radius = 2.6;
-      this.sunLight.shadow.camera.left = -680;
-      this.sunLight.shadow.camera.right = 680;
-      this.sunLight.shadow.camera.top = 680;
-      this.sunLight.shadow.camera.bottom = -680;
-      this.sunLight.shadow.camera.near = 60;
-      this.sunLight.shadow.camera.far = 1650;
-      this.sunLight.shadow.bias = -0.0004;
-      this.sunLight.shadow.normalBias = 0.035;
+      this.sunLight.shadow.radius = 2.0;
+      this.sunLight.shadow.camera.left = -220;
+      this.sunLight.shadow.camera.right = 220;
+      this.sunLight.shadow.camera.top = 220;
+      this.sunLight.shadow.camera.bottom = -220;
+      this.sunLight.shadow.camera.near = 20;
+      this.sunLight.shadow.camera.far = 1100;
+      this.sunLight.shadow.bias = -0.00035;
+      this.sunLight.shadow.normalBias = 0.04;
     }
     this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
 
     this.fillLight = new THREE.DirectionalLight('#b9cde0', 0.55);
     this.fillLight.position.set(360, 180, -260);
@@ -362,10 +417,14 @@ export class TaihokuEngine {
         this.skyDomeMat.uniforms.uTopColor.value.set('#4D4A47');
         this.skyDomeMat.uniforms.uHorizonColor.value.set('#8E7E6C');
         this.skyDomeMat.uniforms.uGroundColor.value.set('#4B433C');
-        this.scene.environmentIntensity = 0.16;
+        this.skyDomeMat.uniforms.uCloudStrength.value = 0.25;
+        this.scene.environmentIntensity = 0.2;
         this.sunLight.color.set('#E2B488');
         this.sunLight.intensity = 1.65;
-        this.sunLight.position.set(-420, 220, 250);
+        this._sunDir.set(-420, 220, 250).normalize();
+        this.skyDomeMat.uniforms.uSunDir.value.copy(this._sunDir);
+        this.skyDomeMat.uniforms.uSunColor.value.set('#E2B488');
+        this.sunLight.position.copy(this._sunDir).multiplyScalar(420);
         this.hemiLight.color.set('#968B7E');
         this.hemiLight.groundColor.set('#362F2A');
         this.hemiLight.intensity = 0.38;
@@ -374,14 +433,18 @@ export class TaihokuEngine {
         this.renderer.toneMappingExposure = 0.92;
       } else {
         this.scene.background = this._skyDay.clone();
-        this.scene.fog = new THREE.FogExp2('#CFDCE5', 0.00036);
-        this.skyDomeMat.uniforms.uTopColor.value.set('#6f9bc4');
-        this.skyDomeMat.uniforms.uHorizonColor.value.set('#d8e2e8');
+        this.scene.fog = new THREE.FogExp2('#CFDCE5', 0.00034);
+        this.skyDomeMat.uniforms.uTopColor.value.set('#5a8bbd');
+        this.skyDomeMat.uniforms.uHorizonColor.value.set('#dbe5ec');
         this.skyDomeMat.uniforms.uGroundColor.value.set('#8f948c');
-        this.scene.environmentIntensity = 0.28;
-        this.sunLight.color.set('#FFF0D4');
-        this.sunLight.intensity = 2.25;
-        this.sunLight.position.set(-420, 260, 250);
+        this.skyDomeMat.uniforms.uCloudStrength.value = 0.65;
+        this.scene.environmentIntensity = 0.42;
+        this.sunLight.color.set('#FFF2DC');
+        this.sunLight.intensity = 2.35;
+        this._sunDir.set(-420, 275, 250).normalize();
+        this.skyDomeMat.uniforms.uSunDir.value.copy(this._sunDir);
+        this.skyDomeMat.uniforms.uSunColor.value.set('#FFF2D2');
+        this.sunLight.position.copy(this._sunDir).multiplyScalar(420);
         this.hemiLight.color.set('#c9dbee');
         this.hemiLight.groundColor.set('#534b42');
         this.hemiLight.intensity = 0.44;
@@ -395,10 +458,14 @@ export class TaihokuEngine {
       this.skyDomeMat.uniforms.uTopColor.value.set(isPostRaid ? '#352C2D' : '#4c5c7a');
       this.skyDomeMat.uniforms.uHorizonColor.value.set(isPostRaid ? '#A65B3A' : '#df9f6c');
       this.skyDomeMat.uniforms.uGroundColor.value.set('#4d3930');
-      this.scene.environmentIntensity = 0.16;
+      this.skyDomeMat.uniforms.uCloudStrength.value = 0.55;
+      this.scene.environmentIntensity = 0.24;
       this.sunLight.color.set('#FFA65E');
       this.sunLight.intensity = isPostRaid ? 1.85 : 2.35;
-      this.sunLight.position.set(-560, 115, 190);
+      this._sunDir.set(-560, 125, 190).normalize();
+      this.skyDomeMat.uniforms.uSunDir.value.copy(this._sunDir);
+      this.skyDomeMat.uniforms.uSunColor.value.set('#FFA65E');
+      this.sunLight.position.copy(this._sunDir).multiplyScalar(420);
       this.hemiLight.color.set('#d29a7c');
       this.hemiLight.groundColor.set('#372d28');
       this.hemiLight.intensity = 0.36;
@@ -411,10 +478,14 @@ export class TaihokuEngine {
       this.skyDomeMat.uniforms.uTopColor.value.set('#070b14');
       this.skyDomeMat.uniforms.uHorizonColor.value.set('#162138');
       this.skyDomeMat.uniforms.uGroundColor.value.set('#0a0d14');
-      this.scene.environmentIntensity = 0.05;
+      this.skyDomeMat.uniforms.uCloudStrength.value = 0.1;
+      this.scene.environmentIntensity = 0.08;
       this.sunLight.color.set('#6b8fc2');
       this.sunLight.intensity = 0.24;
-      this.sunLight.position.set(220, 320, -180);
+      this._sunDir.set(220, 320, -180).normalize();
+      this.skyDomeMat.uniforms.uSunDir.value.copy(this._sunDir);
+      this.skyDomeMat.uniforms.uSunColor.value.set('#9ec0ee');
+      this.sunLight.position.copy(this._sunDir).multiplyScalar(420);
       this.hemiLight.color.set('#1e2d48');
       this.hemiLight.groundColor.set('#0b0e14');
       this.hemiLight.intensity = 0.16;
@@ -694,6 +765,30 @@ export class TaihokuEngine {
     }
 
     this.controls.update();
+
+    // Animate drifting FBM clouds & keep sun shadow frustum tightly fitted around focus target (texel-snapped)
+    if (this.skyDomeMat.uniforms?.uTime) {
+      this.skyDomeMat.uniforms.uTime.value = this.elapsedTotal;
+    }
+    const focusTarget = this.controls.target;
+    const camDist = this.camera.position.distanceTo(focusTarget);
+    const half = THREE.MathUtils.clamp(camDist * 0.65, 95, 360);
+    const sc = this.sunLight.shadow.camera;
+    if (Math.abs(sc.right - half) > 1.0) {
+      sc.left = -half;
+      sc.right = half;
+      sc.top = half;
+      sc.bottom = -half;
+      sc.updateProjectionMatrix();
+    }
+    const shadowMapSize = this.sunLight.shadow.mapSize.x || 2048;
+    const texelWorld = (half * 2) / shadowMapSize;
+    const tx = Math.round(focusTarget.x / texelWorld) * texelWorld;
+    const tz = Math.round(focusTarget.z / texelWorld) * texelWorld;
+    this.sunLight.target.position.set(tx, 0, tz);
+    this.sunLight.position.set(tx, 0, tz).addScaledVector(this._sunDir, 420);
+    this.sunLight.target.updateMatrixWorld();
+
     this.renderer.render(this.scene, this.camera);
 
     // 3. Throttled DOM projection for 1940 町名 / Modern road labels (<= 8 Hz)

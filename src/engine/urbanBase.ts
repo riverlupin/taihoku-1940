@@ -126,9 +126,139 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
   rimGeo.setIndex(rimIndices);
   rimGeo.computeVertexNormals();
 
+  const createProceduralCanvasTex = (
+    size: number,
+    drawFn: (ctx: CanvasRenderingContext2D, s: number) => void,
+    repeatX: number,
+    repeatY: number,
+    isColor: boolean
+  ): THREE.CanvasTexture | null => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    drawFn(ctx, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = 4;
+    if (isColor) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+    }
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  // Deterministic pseudo-random helper for repeatable terrain detail
+  const hash2 = (x: number, y: number) => {
+    const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return h - Math.floor(h);
+  };
+
+  const mtnColorTex = createProceduralCanvasTex(
+    512,
+    (ctx, s) => {
+      ctx.fillStyle = '#c8cec4';
+      ctx.fillRect(0, 0, s, s);
+      // Layered foliage & volcanic ridge variation (multiplied gently by vertexColors)
+      for (let i = 0; i < 6500; i++) {
+        const rx = hash2(i, 1.3) * s;
+        const ry = hash2(i, 2.7) * s;
+        const rad = 1.5 + hash2(i, 4.1) * 7.5;
+        const tone = hash2(i, 5.9);
+        if (tone < 0.42) {
+          ctx.fillStyle = `rgba(58, 76, 54, ${(0.08 + tone * 0.16).toFixed(3)})`;
+        } else if (tone < 0.78) {
+          ctx.fillStyle = `rgba(116, 130, 102, ${(0.06 + (tone - 0.42) * 0.18).toFixed(3)})`;
+        } else {
+          ctx.fillStyle = `rgba(148, 144, 132, ${(0.07 + (tone - 0.78) * 0.22).toFixed(3)})`;
+        }
+        ctx.beginPath();
+        ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle diagonal rock strata / erosion gullies
+      ctx.strokeStyle = 'rgba(42, 52, 40, 0.08)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 180; i++) {
+        const x0 = hash2(i, 9.1) * s;
+        const y0 = hash2(i, 11.4) * s;
+        const len = 18 + hash2(i, 13.7) * 52;
+        const ang = 0.55 + (hash2(i, 15.2) - 0.5) * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+    },
+    10,
+    4,
+    true
+  );
+
+  const mtnBumpTex = createProceduralCanvasTex(
+    512,
+    (ctx, s) => {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 5000; i++) {
+        const rx = hash2(i, 21.1) * s;
+        const ry = hash2(i, 23.7) * s;
+        const rad = 1.5 + hash2(i, 27.3) * 8;
+        const v = Math.floor(85 + hash2(i, 29.9) * 110);
+        ctx.fillStyle = `rgba(${v},${v},${v},0.22)`;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    10,
+    4,
+    false
+  );
+
+  const groundTex = createProceduralCanvasTex(
+    256,
+    (ctx, s) => {
+      ctx.fillStyle = '#756f64';
+      ctx.fillRect(0, 0, s, s);
+      // Fine gravel, packed earth & faint stone slab seams
+      for (let i = 0; i < 3200; i++) {
+        const rx = hash2(i, 31.3) * s;
+        const ry = hash2(i, 33.7) * s;
+        const w = 1 + hash2(i, 35.1) * 3.5;
+        const tone = hash2(i, 37.9);
+        const lum = Math.floor(92 + tone * 52);
+        ctx.fillStyle = `rgba(${lum}, ${lum - 4}, ${lum - 11}, 0.22)`;
+        ctx.fillRect(rx, ry, w, w);
+      }
+      ctx.strokeStyle = 'rgba(54, 49, 43, 0.14)';
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= s; g += 64) {
+        ctx.beginPath();
+        ctx.moveTo(g, 0);
+        ctx.lineTo(g, s);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, g);
+        ctx.lineTo(s, g);
+        ctx.stroke();
+      }
+    },
+    36,
+    36,
+    true
+  );
+
   const rimMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.96,
+    map: mtnColorTex ?? undefined,
+    bumpMap: mtnBumpTex ?? undefined,
+    bumpScale: 3.5,
+    roughness: 0.94,
     metalness: 0.0,
     fog: true,
   });
@@ -142,8 +272,9 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
   const cityDiskGeo = trackGeo(new THREE.CircleGeometry(1220, 64));
   cityDiskGeo.rotateX(-Math.PI / 2);
   const urbanGroundMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#6a655b'),
-    roughness: 0.95,
+    color: new THREE.Color(groundTex ? '#c8c3b9' : '#6a655b'),
+    map: groundTex ?? undefined,
+    roughness: 0.93,
     metalness: 0.0,
   });
   localMaterials.push(urbanGroundMat);

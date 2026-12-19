@@ -174,6 +174,8 @@ export function buildModularShophouseSystem20(
   };
 
   function isClearForShophouse(x: number, z: number, w: number, d: number, rotY: number): boolean {
+    // Do NOT generate unverified speculative arcades along Zhonghua Rd (West San-sen-dō rail corridor)
+    if (x < -640) return false;
     const nsZ = getNorthSansendoZ(x);
     if (z < nsZ && z > -134 && x > -280 && x < 245) return false;
     if (!isOBBClearOfCorridors(x, z, w, d, rotY, true, 0.35)) return false;
@@ -207,7 +209,9 @@ export function buildModularShophouseSystem20(
                     ? 86
                     : lm.id === 'Taihoku_Public_Hall'
                       ? 44
-                      : 38;
+                      : lm.id === 'Land_Bank_Kangyo' || lm.id === 'Mitsui_Bussan_Building'
+                        ? 24
+                        : 38;
       if (Math.hypot(x - lm.x, z - lm.z) < r) return false;
     }
     return true;
@@ -502,12 +506,38 @@ export function buildModularShophouseSystem20(
     metalness: 0.02,
   });
   localMaterials.push(darkRoofSlab);
+  const placeholderA = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#BEB6A8'),
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+  const placeholderB = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#ADA497'),
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const placeholderC = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#A09285'),
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const placeholderD = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#958C80'),
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const placeholderE = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#8E7E73'),
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  localMaterials.push(placeholderA, placeholderB, placeholderC, placeholderD, placeholderE);
   const wallMatSets: THREE.Material[][] = [
-    makeWallTop(archTex.station2ndBrick, darkRoofSlab),
-    makeWallTop(archTex.osakaOchreTile, darkRoofSlab),
-    makeWallTop(archTex.washedTerrazzoCrisp, darkRoofSlab),
-    makeWallTop(archTex.defenseOliveGrooveTile, darkRoofSlab),
-    makeWallTop(archTex.factoryRedBrick, darkRoofSlab),
+    makeWallTop(placeholderA, darkRoofSlab),
+    makeWallTop(placeholderB, darkRoofSlab),
+    makeWallTop(placeholderC, darkRoofSlab),
+    makeWallTop(placeholderD, darkRoofSlab),
+    makeWallTop(placeholderE, darkRoofSlab),
   ];
 
   // Shared geometries for instancing (keeps draw calls low < 80 across 1,000+ plots!)
@@ -713,12 +743,13 @@ export function buildModularShophouseSystem20(
   archBrickInst.count = archIdx;
   kawaraRoofInst.count = kawaraIdx;
   mansardRoofInst.count = manIdx;
-  dormerInst.count = dormIdx;
-  gableCurveInst.count = gcIdx;
-  gableTriInst.count = gtIdx;
-  gableStepInst.count = gsIdx;
+  dormerInst.count = 0;
+  gableCurveInst.count = 0;
+  gableTriInst.count = 0;
+  gableStepInst.count = 0;
   artDecoCrownInst.count = adIdx;
 
+  // Placeholder massing rule: keep clean muted block silhouettes & windows; omit speculative signboards/ornaments on undocumented blocks
   for (const inst of [
     shop1FInst,
     shopWinGlowInst,
@@ -728,10 +759,6 @@ export function buildModularShophouseSystem20(
     archBrickInst,
     kawaraRoofInst,
     mansardRoofInst,
-    dormerInst,
-    gableCurveInst,
-    gableTriInst,
-    gableStepInst,
     artDecoCrownInst,
   ]) {
     if (inst.count === 0) continue;
@@ -743,40 +770,11 @@ export function buildModularShophouseSystem20(
     inst.updateMatrix();
     group.add(inst);
   }
-
-  // Emit Signboard InstancedMeshes
-  vSignBuckets.forEach((list, idx) => {
-    if (!list.length) return;
-    const inst = new THREE.InstancedMesh(vSignGeo, signKit.verticalMaterials[idx], list.length);
-    list.forEach(([sx, sy, sz, ry], i) => {
-      dummy.position.set(sx, sy, sz);
-      dummy.rotation.set(0, ry, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
-    });
-    inst.instanceMatrix.needsUpdate = true;
-    inst.computeBoundingSphere();
-    inst.matrixAutoUpdate = false;
-    inst.updateMatrix();
-    group.add(inst);
-  });
-  hSignBuckets.forEach((list, idx) => {
-    if (!list.length) return;
-    const inst = new THREE.InstancedMesh(hSignGeo, signKit.horizontalMaterials[idx], list.length);
-    list.forEach(([hx, hy, hz, ry], i) => {
-      dummy.position.set(hx, hy, hz);
-      dummy.rotation.set(0, ry, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
-    });
-    inst.instanceMatrix.needsUpdate = true;
-    inst.computeBoundingSphere();
-    inst.matrixAutoUpdate = false;
-    inst.updateMatrix();
-    group.add(inst);
-  });
+  // Suppress unused variable warnings for intentionally disabled unverified signboards
+  void vSignGeo;
+  void hSignGeo;
+  void vSignBuckets;
+  void hSignBuckets;
 
   // Rear Courtyard Service/Residential Wings (後落) eliminating empty lawns inside city blocks!
   if (rearUnits.length > 0) {

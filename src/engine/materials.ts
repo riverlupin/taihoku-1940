@@ -192,9 +192,10 @@ export function createMaterialLibrary(): MaterialLibrary {
   };
 
   const windowDay = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#273138'),
-    roughness: 0.22,
-    metalness: 0.32,
+    color: new THREE.Color('#1A242D'),
+    roughness: 0.14,
+    metalness: 0.28,
+    envMapIntensity: 1.5,
     emissive: new THREE.Color('#d89c4a'),
     emissiveIntensity: 0.0,
   });
