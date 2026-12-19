@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #121314;
+    color: #ede9df;
+  }
+}
+
+.font-serif-editorial {
+  font-family: 'Noto Serif TC', Georgia, serif;
+}
+
+.font-mono-tabular {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom hairline range slider for museum optical comparison */
+input[type='range'].archival-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(237, 233, 223, 0.22);
+  height: 3px;
+  border-radius: 2px;
+  outline: none;
+}
+
+input[type='range'].archival-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #d5cfc4;
+  border: 2px solid #181a1c;
+  cursor: pointer;
+}
+
+input[type='range'].archival-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #d5cfc4;
+  border: 2px solid #181a1c;
+  cursor: pointer;
+}
+
+/* Mobile touch-gesture safety: prevent browser pan/zoom hijacking 3D orbit or split-curtain drag */
+[data-testid='taihoku-webgl-canvas'],
+.curtain-touch-handle {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  input[type='range'].archival-slider {
+    height: 6px;
+  }
+
+  input[type='range'].archival-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  input[type='range'].archival-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}

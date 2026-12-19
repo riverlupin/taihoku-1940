@@ -1,0 +1,6 @@
+{
+  "name": "臺北 1940 · 臺北驛半徑一公里歷史 3D 重建",
+  "description": "1940 年昭和 15 年臺北車站半徑 1 公里博物館級 3D 歷史都市復原與老照片光學導覽系統，涵蓋 26 處精準座標地標、去飽和 PBR 建築材質、三線道與亭仔腳街廓、地上鐵道扇形車庫及左側通行街景。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

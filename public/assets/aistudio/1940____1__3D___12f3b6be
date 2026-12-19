@@ -1,0 +1,734 @@
+﻿1940 年臺北車站半徑 1 公里歷史 3D 場景建置工程規格與深度研究報告
+本報告專為交付 Google AI Studio（Gemini＋Three.js / WebGL 互動式 3D 渲染管線） 建置而編撰，以 1940 年（昭和 15 年，美軍大規模轟炸前；並納入 1940–1941 年第三代臺北車站竣工過渡期） 為時間基準，將建模範圍精確收斂於以第三代臺北車站為原點、半徑 1,000 公尺以內之臺北舊城北翼、表町、榮町、明石町、北門圓環與後車站街區。內容參照第三方技術分析對 Google AI Studio 19 世紀艾菲爾鐵塔 3D 範例（eiffel-tower-3d）所歸納的瀏覽器端程式化建置與多代理驗證思維，完整彙整 26 處地標右手座標矩陣、道路與騎樓實測尺度、跨時期町名路名對照、核心地標建築規格、寫實去飽和 1940 年代 PBR 材質色彩校準庫、可點擊查核的官方與典藏影像連結，以及可直接貼入 AI Studio 執行的 Markdown 工程主提示詞與回溯驗證機制。
+在啟動建置前須先明確交代四項資料邊界與查核前提。第一，本研究環境無法存取您個人 Google 雲端硬碟中之私人檔案與筆記，因此本工程規格採模組化分層架構（GIS 空間資料層、建築史考證層、Three.js 幾何生成層、PBR 貼圖校準層），便於您直接對應自身學習目標與專長領域進行微調或權重分配。第二，eiffel-tower-3d 範例網址無法由外部自動化讀取，且 Google 並未公開其底層著色器（Shader）與程序化幾何原始碼；本報告關於其多代理管線的說明係引自第三方開發者技術網站（API易 apiyi.com）之解析。第三，依臺灣大學碩士論文調查，臺北州廳與臺北市役所等部分日治官署之原始建築施工圖面尚未見於現行公開數位典藏資料庫；此外，1910 年代總督府拍攝之完整街道專輯（特別是後車站與重慶南路全線）及民間論壇圖床（如封閉式討論區）亦未在公開典藏檢索中取得完整直連圖集，本報告已改採現存可驗證之 1910–1915 年明治／大正早期舊照、1928 年工商明細圖與民間部落格／專書復原繪圖作為銜接。第四，本報告將具官修／學術實據之尺寸、非官方部落格彙整數據與工程預設推估值嚴格區隔，並建立「缺口查核回溯表」，讓 AI Studio 能在幾何細節不足時直接依指定來源查核補足。
+一、專案架構對齊：借鏡 Google AI Studio 3D 範例與多代理建置管線
+根據第三方技術媒體（apiyi.com）針對 Gemini 艾菲爾鐵塔 3D 互動展覽示範所做的架構拆解，此類 Google AI Studio 3D 專案並非由模型直接輸出靜態 .glb 檔案，而是善用長脈絡視窗，在單一主提示詞驅動下生成可於瀏覽器即時執行的 Three.js / WebGL 單頁程式碼。該解析指出其背後的工程工作流包含三項可移植至歷史都市建模的核心模式：其一為任務拆解與多代理協作（Swarm Architecture），由協調代理（Coordinator）將複雜場景切分為「歷史圖像與圖面參數萃取（Extraction）」、「程序化 3D 幾何與材質建構（Builder）」與「對抗式比例與渲染驗證（Adversarial Verifier）」三個平行階段，以降低大型場景生成時的尺度漂移與語法中斷風險；其二為結構化 JSON 中介層，將所有照片與地圖判釋結果先行轉化為嚴格的座標、傾角與高寬比 JSON 規格，再交由 Three.js 建構器讀取；其三為互動式時間軸滑桿（Timeline Slider），原示範用以切換 1887–1889 年鐵塔興建階段。
+將這套工程思維移植至「1940 年臺北車站 1 公里圈」時，時間軸滑桿恰好能化解一項關鍵的歷史斷代重疊問題。文獻對第三代臺北車站（臺北驛）的啟用與正式竣工年份記載略有差異：第二代磚造車站於 1938 年拆除，第三代鋼骨鋼筋混凝土（SRC）現代主義車站於 1939 年原地改建，國家圖書館與高雄市立歷史博物館文獻記載其於 1940 年完成啟用（國圖該筆圖說原誤植為第四代，實為第三代），而文化部國家文化記憶庫與鐵道文史資料則記為昭和 16 年（1941）正式落成；與此同時，臺北市役所新廈（今行政院）於 1940 年前後歷經 3 年 4 個月完工並自 1941 年起啟用，東門町臺北市尹官舍亦於 1940 年竣工。因此，本規格要求 AI Studio 實作三階段歷史狀態切換器：預設載入 1940–1941 基準完整態（第三代臺北車站與臺北市役所均已落成，臺灣鐵道飯店與明石町官舍群皆完好無損），並支援切換至 1938 二代站末期 與 1945 空襲前夕（防空國防色強化） 進行跨年代視覺對照。
+二、空間座標系、道路斷面與跨時期地名／町名對照規格
+1. Three.js 右手座標系與 1 公里 LOD 分級配置
+為確保 Google AI Studio 生成的 26 處核心地標與街廓路網具備精準的相對位置關係，本案以第三代臺北車站正門中軸線（WGS84 25.0478°N, 121.5170°E）作為 Three.js 世界原點 (0, 0, 0)，依標準 WebGL 右手座標系定義：+X 指向正東、+Z 指向正南、+Y 指向垂直上方，單位 1.0 = 1.0 公尺。於北緯 25.0478° 處，經緯度與公尺之局部線性換算基準為每度緯度 110,773.0 m、每度經度 111,320.0 × cos(25.0478°) ≈ 100,856.6 m。
+為平衡瀏覽器端 WebGL 的即時渲染效能與核心區視覺精緻度，全區 26 處地標依距原點歐幾里得距離劃分為三級細節層次（Level of Detail, LOD）。LOD0 核心高精區（半徑 0–500 m，計 11 處）涵蓋第三代臺北車站、臺北扇形車庫、吾妻旅館、臺灣鐵道飯店、明石町臺北州知事官邸及官舍群、後車站商圈中心、大阪商船株式會社臺北支店、臺北市役所、臺北州廳、三井物產舊廈與三井倉庫，應實作完整窗格、柱式、老虎窗、騎樓柱列與程序化 PBR 貼圖；LOD1 中精地標區（半徑 500–1,000 m，計 13 處）包含日本勸業銀行臺北支店、臺北郵局、臺北府城北門與圓環、臺灣總督府博物館、鐵道部廳舍、撫臺街洋樓、臺北新公園、臺北帝大附屬醫院、菊元百貨、臺北放送局、臺北公會堂、臺北賓館與樺山貨物站，保留精準建築輪廓、圓頂／塔樓特徵與主要開窗節奏；LOD2 邊界天際線區（半徑 > 1,000 m，計 2 處）則以低多邊形量體呈現臺灣總督府（1,005.5 m）及東門町臺北市尹官舍（1,125.0 m），作為遠景視覺錨點。
+下表為完整 26 處地標之 Three.js 世界座標與 LOD 分級清單，可直接序列化為場景建置器之 landmarks.json 主索引：
+地標名稱（1940 年代稱謂／現代對照）
+	X_East (m)
+	Z_South (m)
+	距原點 (m)
+	LOD 層級
+	機能分類
+	第三代臺北車站（臺北驛，1940–41）
+	0.0
+	0.0
+	0.0
+	LOD0 (0–500 m)
+	核心原點／鐵道
+	臺北扇形車庫／臺北機關庫（北平西路東側）
+	+221.9
+	-99.7
+	243.2
+	LOD0 (0–500 m)
+	鐵道機務
+	吾妻旅館（表町二丁目，館前／許昌一帶）
+	-121.0
+	+221.5
+	252.4
+	LOD0 (0–500 m)
+	日式高級旅館
+	臺灣鐵道飯店（今新光摩天大樓／亞洲廣場）
+	-181.5
+	+177.2
+	253.7
+	LOD0 (0–500 m)
+	歐式指標飯店
+	明石町 臺北州知事官邸及官舍群（舊市議會一帶）
+	+211.8
+	+199.4
+	290.9
+	LOD0 (0–500 m)
+	日式官邸群
+	後車站商圈中心（建成町／下奎府町，華陰／太原）
+	-151.3
+	-288.0
+	325.3
+	LOD0 (0–500 m)
+	後站商住街區
+	大阪商船株式會社臺北支店（國家攝影文化中心）
+	-332.8
+	+121.9
+	354.4
+	LOD0 (0–500 m)
+	商辦地標
+	臺北市役所（今行政院中央大樓，1940–41）
+	+363.1
+	+88.6
+	373.7
+	LOD0 (0–500 m)
+	市政官署
+	臺北州廳（今監察院，1915）
+	+353.0
+	+210.5
+	411.0
+	LOD0 (0–500 m)
+	州級官署
+	三井物產株式會社舊廈（館前路／襄陽路口）
+	-211.8
+	+432.0
+	481.1
+	LOD0 (0–500 m)
+	財閥商辦
+	三井倉庫（三井物產舊倉庫原址，忠孝西路北側）
+	-484.1
+	0.0
+	484.1
+	LOD0 (0–500 m)
+	紅磚倉儲
+	日本勸業銀行臺北支店（今臺博館古生物館）
+	-262.2
+	+465.2
+	534.1
+	LOD1 (500–1,000 m)
+	金融地標
+	臺北郵局（北門郵局，1930）
+	-574.9
+	+110.8
+	585.4
+	LOD1 (500–1,000 m)
+	郵政廳舍
+	臺北府城北門（承恩門）與圓環
+	-584.9
+	+22.2
+	585.4
+	LOD1 (500–1,000 m)
+	城門古蹟
+	臺灣總督府博物館（今國立臺灣博物館，1915）
+	-201.7
+	+553.9
+	589.4
+	LOD1 (500–1,000 m)
+	文化軸線端景
+	臺灣總督府交通局鐵道部廳舍（今鐵道部園區）
+	-635.4
+	-55.4
+	637.8
+	LOD1 (500–1,000 m)
+	鐵道中樞
+	撫臺街洋樓（大和町，延平南路）
+	-655.5
+	+144.0
+	671.2
+	LOD1 (500–1,000 m)
+	商館古蹟
+	臺北新公園（今二二八和平公園中心）
+	-191.6
+	+720.0
+	745.1
+	LOD1 (500–1,000 m)
+	都市公園
+	臺北帝大附屬醫院（今臺大醫院舊館）
+	+161.4
+	+775.4
+	792.0
+	LOD1 (500–1,000 m)
+	醫療紅磚建築
+	菊元百貨（榮町，衡陽路／博愛路口，1932）
+	-534.5
+	+609.3
+	810.5
+	LOD1 (500–1,000 m)
+	商業高層地標
+	臺北放送局（今臺北二二八紀念館，1931）
+	-121.0
+	+808.6
+	817.6
+	LOD1 (500–1,000 m)
+	廣播媒體
+	臺北公會堂（今中山堂，1936）
+	-736.2
+	+509.6
+	895.4
+	LOD1 (500–1,000 m)
+	集會堂
+	臺北賓館（臺灣總督官邸）
+	-110.9
+	+897.3
+	904.1
+	LOD1 (500–1,000 m)
+	官邸／邊界
+	樺山貨物站（華山貨運站，1937 啟用）
+	+907.7
+	+254.8
+	942.7
+	LOD1 (500–1,000 m)
+	鐵道貨運
+	臺灣總督府（今總統府）
+	-514.3
+	+864.0
+	1,005.5
+	LOD2 (>1,000 m 遠景)
+	遠景天際線
+	臺北市尹官舍（徐州路 46 號，1940，東門町）
+	+746.3
+	+841.9
+	1,125.0
+	LOD2 (>1,000 m 遠景)
+	和洋官舍對照
+	2. 道路幾何寬度、騎樓規制與街景剖面參數
+1905 年公告的「臺北市區改正計畫」與 1909 年竣工的「三線道路」徹底重塑了臺北的都市幾何骨架，取代清代僅容牛車通行的狹窄街巷。貫穿本案建模區北緣與東緣的三線道路（北線忠孝西路、東線中山南路，另含西線中華路與南線愛國西路），係拆除清代城牆並填平護城河後闢建，通稱路寬為 40 公尺（依建築史學者徐裕健研究，市區改正環城道路幅員設計落於 25 間至 40 間，即 45.5–72.7 公尺）。其最顯著的空間特徵是在路面上設置兩條植栽安全島，將道路分隔為中央車馬道與兩側步道／緩行道，並於北門圓環、監察院前圓環等節點配置圓形或半圓形小公園，當時因而獲得「綠園」與「東洋小巴黎」之譽。
+城內其餘主要商業幹線（如表町通／館前路、本町通／重慶南路、榮町通／衡陽路與京町通／博愛路）之路幅普遍維持於 15 至 20 公尺以上，其中表町通作為連接臺北驛與臺灣總督府博物館的南北儀式軸線，構成強烈的端景透視。沿道路興建之商業家屋均須依日治市區改正延續至今的建築規制留設騎樓（亭仔腳），法定寬度精準為 2 間（12 台尺）= 3.64 公尺（基準換算：1 間 ≈ 1.818 公尺；1 坪 ≈ 3.3058 平方公尺）。因此，表町、榮町、本町與後車站街屋一樓均須內縮 3.64 m 形成連續柱廊陰影帶。在交通與植栽秩序方面，日治臺灣全面採行靠左行駛制度，臺北州早於 1930 年（昭和 5 年）即於市內廣設「左側通行」立牌並引進「停止・行進」交通標誌，榮町通繪葉書亦明確記錄「左側通行」標語；行道樹配置則受林學家田代安定理論影響，1930 年代起大量種植筆直高聳的大王椰子與蒲葵（文獻明確記載忠孝西路一側曾種植蒲葵，中山南路亦保留椰林風情），以形塑南國帝國都市意象。
+3. 跨時期町名、街路與地籍段名完整對照表
+在交互比對 1928 年《臺北市職業別明細圖》、1944–1945 年美軍地圖（以日文羅馬拼音標註町名如 Taihoku、Omote-chō）、1950 年代戰後初期街景（當時以中山路為經、貫穿今忠孝西路與忠孝東路一帶之「中正路」為緯劃分市區，如原臺北啤酒工場舊址即位於中正路 1407 號）與現代街景時，必須仰賴精確的跨時期地名轉譯表。1922 年（大正 11 年）臺北實施「町名改正」劃設 64 町（含原臺北城內之文武、書院、乃木、榮、大和、京、本、表、明石 9 町），戰後初期先將各町改為地籍「段」（如表町→館前段、榮町→衡陽段），至 1976–1987 年地籍圖重測後始陸續廢除舊段名。
+日治時期町名／路名（1922–1945）
+	丁目／羅馬拼音
+	戰後初期段名／1950 年代路名
+	現代對應路名與核心範圍
+	範圍內核心 1940 年地標與商號
+	北門町（北三線道）
+	不分／Hokumon-chō
+	1950s 中正路西段（忠孝西路前身）
+	忠孝西路一段北側、北平西路、市民大道一帶（中正區光復、黎明里）
+	第三代臺北車站、臺北扇形車庫、三井倉庫、北門（承恩門）
+	表町（表町通）
+	一至二丁目／Omote-chō
+	館前段
+	館前路、許昌街、信陽街、漢口街一段、襄陽路、懷寧街一部
+	臺灣鐵道飯店、大阪商船台北支店、三井物產舊廈、日本勸業銀行、吾妻旅館、華南銀行、日華生命
+	明石町
+	一至二丁目／Akashi-chō
+	府後段
+	中山南路西側、青島西路、公園路、南陽街、襄陽路與許昌街一部
+	明石町臺北州知事官邸、總督府官舍群、警察會館、日之丸旅館、肥後屋旅館
+	本町（本町通）
+	一至四丁目／Hon-chō
+	府前段
+	重慶南路一段沿線（中正區黎明里）
+	商業街屋群、西尾商店、新高旅館、攝津館
+	榮町（榮町通）
+	一至四丁目／Sakae-chō
+	衡陽段
+	衡陽路、寶慶路、秀山街與博愛路交會區（「臺北銀座」）
+	菊元百貨、臺北電話交換所、藤澤商店、岩田珊瑚店、山田洋服店
+	京町（京町通）
+	一至四丁目／Kyō-chō
+	博愛段
+	博愛路沿線（中正區光復里）
+	鄰接臺北郵局、照相館與攝影器材行群聚街廓
+	大和町
+	一至四丁目／Yamato-chō
+	撫臺段
+	延平南路、中華路一段東側（含臺北公會堂周邊）
+	撫臺街洋樓、臺北公會堂（今中山堂）
+	文武町
+	一至五丁目／Bunbu-chō
+	公園路／重慶南路南段
+	凱達格蘭大道、公園路、重慶南路南段（中正區黎明里）
+	臺灣總督府博物館、臺北新公園、臺北放送局、臺灣總督府、臺北賓館
+	樺山町
+	不分／Kabayama-chō
+	東橋段／1950s 中正路東段
+	忠孝東路一段至二段、北平東路、林森北路南端（中正區梅花、幸福里）
+	臺北州廳（監察院）、臺北市役所（行政院）、樺山貨物站、臺北酒廠
+	幸町
+	不分／Saiwai-chō
+	幸市一帶
+	忠孝東路南側、濟南路、青島東路、泰安街一帶
+	幸町職務官舍群、幸町教會（濟南教會）
+	東門町
+	不分／Tōmon-chō
+	徐州路／仁愛路一帶
+	中山南路以東、徐州路、仁愛路一至二段（距車站約 1.1 km）
+	臺北市尹官舍（1940，今市長官邸藝文沙龍）、臺北帝大附屬醫院周邊
+	御成町
+	一至五丁目／Onari-chō
+	中山北路一段
+	中山北路一段、長安西路東段（中山區民安、中山里）
+	鐵道北側官民混合商街與大正町入口
+	建成町／下奎府町
+	各一至四丁目
+	後車站街區
+	華陰街、太原路、長安西路、承德路一段、重慶北路一段（大同區）
+	臺北後車站商圈、蓬萊ホテル（建成町一丁目 229 番地）、木磚批發街屋
+	泉町／上奎府町
+	一至四丁目
+	鄭州路／延平北路一段
+	塔城街、延平北路一段、鄭州路、市民大道一段
+	臺灣總督府交通局鐵道部廳舍、臺北工場、運輸倉庫群
+	三、核心地標建築幾何規格、歷史考證與周邊旅宿街廓
+1. 核心地標建築規格總表（區隔實據數據與影像推估）
+以下彙整半徑 1 公里內核心地標之竣工年份、設計／承建者、構造樣式、經史料驗證之尺寸面積與 3D 建模必要特徵。凡文獻未公開單體長寬高數據者，一律明示須對照第五節之歷史照片、現存古蹟圖庫或鐵道部模型校準比例，避免將推估數值混淆為實測藍圖數據：
+核心地標
+	竣工年／設計或承建者
+	構造與建築風格
+	經考證尺寸與面積數據
+	關鍵 3D 幾何建模特徵（AI Studio 必建構件）
+	第三代臺北車站（臺北驛）
+	1940 啟用、1941 落成／宇敷赳夫（總督府技師）
+	組合斷面鋼骨鋼筋混凝土（SRC）；現代主義簡潔幾何方塊折衷式
+	據鐵道文史部落格彙整，建築面積約 3,926.7 m²（造價 610 萬日圓）；單體面寬與簷高未見公開施工圖，須依 1940／1948 正立面舊照反推比例
+	四方形對稱量體，由數個幾何方塊拼組，捨去山牆、圓拱窗與拱廊；洗石子外牆、中央挑高大廳配垂直開窗、前方平頂車寄雨庇；後方緊接大面積條狀地上鐵路股道與長條型月台雨棚（ホーム上家）。
+	臺北扇形車庫（臺北機關庫）
+	日治時期（1980 年代拆除）
+	扇形機務車庫＋大型鐵路轉車台
+	位置跨今北平西路地下停車場入口至車站主體東側；確切股道數與轉車台直徑須對照鐵道部 1/80 模型與 1945 美軍地圖
+	圓形轉車台與放射狀進庫股道、弧形屋頂車庫結構、東接樺山貨運線、西接臺北驛客運月台與股道群。
+	臺灣鐵道飯店
+	1908／松崎萬長
+	紅磚石混合造；德國派歐陸古典與馬薩式屋頂折衷風格
+	敷地面積 3,069 坪（10,145.5 m²）；建築面積 620 坪（2,049.6 m²）；地上 3 層
+	平面為「口」字形中庭布局，主入口朝向表町通（館前路）；紅磚牆配白色仿石水平飾帶、厚重深灰石板瓦屋頂、轉角高塔與連續老虎窗，戶外附設餘興舞臺一座。
+	大阪商船株式會社臺北支店
+	1937／渡邊節建築事務所
+	鋼筋混凝土造（RC）；現代主義簡潔立面＋興亞式屋頂塔樓
+	地上 3 層（表町二丁目 16 番地，忠孝西路×懷寧街口）；現存古蹟「國家攝影文化中心」可精準校準
+	現代主義水平窗帶立面、黃褐十三溝面磚與洗石子質感、屋頂街角最具辨識度之日式黑瓦興亞式塔樓，一樓設 3.64 m 連續騎樓。
+	三井物產株式會社舊廈
+	日治時期改築
+	磚混／RC；歐洲由繁返簡早期現代主義
+	地上 3 層，但總高度相當於一般建築 5 層樓（館前路／襄陽路口）
+	立面簡潔並配置大量水平窗框，轉角處及兩端山牆較高且具尖塔與垂直裝飾小柱。
+	三井倉庫（三井物產舊倉庫）
+	1914 建、1935 整修
+	紅磚造配深遠跨距主樑木桁架；四柱三間連續拱間
+	1F 75.288 坪（248.9 m²）；2F 87.75 坪（290.1 m²）
+	1940 年位於忠孝西路北側原址（尚未進行現代位移）；一樓三道圓拱圈、二樓三座垂直長條窗、寄棟式屋頂，正背立面中央均設山牆。
+	臺北府城北門（承恩門）與圓環
+	清代建城（日治保留為圓環核心）
+	唭哩岸石／安山岩城座＋二樓封閉式磚木城樓
+	依文化部公展計畫書，建築高度約 15 公尺
+	矩形石造基座開單拱洞、城郭額銘「巖疆鎖鑰」、二樓朱紅灰泥封閉式磚牆與燕尾脊黑瓦屋面；四周環繞北門圓環綠帶並緊鄰鐵路平交道。
+	臺北郵局（臺北郵便局）
+	1930／栗山俊一
+	水泥鋼骨構造；西洋古典三段立面融合現代折衷式
+	地上 3 層（內部營業大廳挑高 2 層）；依文化部公展計畫書，總高度約 25 公尺以下
+	古典三段立面配溝面磚外牆與線腳裝飾；入口立面須嚴格對照 1933 年舊照與北門同框照還原戰前原始門廊與窗格細節。
+	臺灣總督府交通局鐵道部廳舍
+	日治時期核心廳舍
+	下磚上木「半木構造」（大量阿里山檜木＋紅磚白仿石）；英國安妮復興式
+	依文化部公展計畫書，保存區建築高度管制基準為 16 公尺以內
+	一樓順應路口轉角設計圓弧造型，正面雙塔樓塑造主要入口意象、兩側各設三根古典柱，外廊樓板採鐵軌混凝土構造，紅磚白飾帶配石板瓦屋頂。
+	臺灣總督府博物館（臺博館）
+	1915
+	鋼筋混凝土與磚石混合；西洋古典柱式＋中央圓頂
+	坐落表町通南端正軸線，與臺北驛正面遙望；現存國定古蹟可精準校準
+	正立面古典柱廊與三角形山牆、中央高聳氧化銅綠圓頂、古典灰白仿石外牆，後方無縫銜接臺北新公園綠地與臺北放送局。
+	臺北州廳（今監察院）
+	1915／森山松之助（三浦慶次監造、澤井組施工）
+	磚牆結構；文藝復興式建築
+	位於樺山町三線道東側，中央圓頂配漸次增建兩翼；原始建築圖未見於現行公開資料庫
+	街角轉折入口配中央大型氧化銅綠圓頂、紅磚與白色仿石飾帶對比、黑灰石板瓦斜屋頂兩翼，細部柱式與開窗對照 1915 舊照與現存監察院圖庫。
+	臺北市役所（今行政院）
+	1940 完工、1941–1945 使用／協志營造廠承建
+	鋼筋混凝土造；折衷現代主義莊嚴公署建築
+	費時 3 年 4 個月落成；位於忠孝東路北側對望臺北州廳；原始設計圖未見於現行公開資料庫
+	宏偉對稱公署量體，外牆全面披覆 1930 年代後期典型國防色（青灰橄欖綠）十三溝面磚，立面細節直接對照現存行政院大廈古蹟圖庫。
+	2. 關鍵歷史考證辨析：明石町「臺北州知事官邸」與「臺北市尹官舍」
+在建置 1940 年三線道東側（今中山南路）與臺北州廳周邊街廓時，必須預先排除一項在一般網路遊記與早期文資簡介中極為常見的地點混淆。依據日治時期公報與戰後初期接收文獻——包含 1945 年《獻曝》日記明確記錄「十月九日搬到明石町臺北州知事官邸」，以及小學校選址公文提及「第一為明石町的知事官邸旁」——1940 年真正位於臺北州廳（監察院）正對面的臺北州知事官邸及其鄰近成排的臺灣總督府官舍群（明石町二丁目官舍）、警察會館與日軍人會館，係坐落於今中山南路西側、忠孝西路南側之明石町街廓（戰後舊臺北市議會與原國民黨省黨部一帶），屬於本案 LOD0 核心範圍（X=+211.8 m, Z=+199.4 m，距車站 290.9 m）。建模時須於此街廓呈現與西側商業區截然不同的低密度官舍肌理：連續木板／磚石圍牆、高聳茂密庭園喬木、架高通風地板、塗佈防腐焦油之深褐色雨淋板外牆，以及成排起伏的日式黑燻瓦斜屋頂。
+相對地，現存於徐州路 46 號（東門町，距臺北車站 1,125 m，位於 1 公里圈外圍）之「市長官邸藝文沙龍」，雖於 2018 年登錄歷史建築時曾稱「原為臺北州知事官舍」並廣為媒體引用，但臺北市政府文化局已於 2025 年 6 月 18 日依棟札紀錄發布修正公告（北市文化文資字第 11430281511 號），正式確認該棟興建於 1940 年、占地 2,966 m² 之和洋混合式大型官舍原為「臺北市尹官舍」（市長官邸），而 1920–1939 年間的舊市尹官舍則位於表町一丁目二番地（今懷寧街土地銀行一帶）。對 3D 建模極具實務價值的是，現存徐州路 46 號 1940 年臺北市尹官舍仍完整保留同年代和洋混合高等官舍之入口車寄空間、舊屋架比例與日式水池庭園，可直接作為重建已拆除之明石町臺北州知事官邸與對面成排日式大官舍的寫實構造藍本。
+3. 車站周邊旅宿、榮町商街、後車站街廓與低流量交通生態
+除了歐式頂級地標「臺灣鐵道飯店」外，1940 年臺北車站周邊已形成高度分化的日式與洋式旅宿聚落。根據 1943 年旅宿名錄與蔣寅文碩士論文考證，緊鄰臺灣鐵道飯店（表町二丁目 7 番地）的高級日式旅館包括吾妻旅館（表町二丁目 13、17 番地，曾承辦逾 3,500 人次到訪之大型出張販賣活動）、日之丸旅館（明石町二丁目 1 番地）、肥後屋旅館（明石町一丁目 3 番地）、新高旅館（本町二丁目 5 番地）、攝津館（本町四丁目 7 番地）與府前街一帶之朝陽號旅館。沿表町通（館前路）向南延伸，除大阪商船與三井物產外，亦林立華南銀行、日華生命與壽司料理店等大廈商號；轉入享有「臺北銀座」美譽的榮町通（衡陽路），則以 1932 年開幕的臺灣第一家現代化百貨菊元百貨為地標，街道兩側依臺大典藏明信片實錄可見藤澤商店、岩田珊瑚店、山田洋服店等商鋪，鄰接之京町（博愛路）與本町（重慶南路）亦形成如西尾商店等照相器材與商業街屋聚落。跨過地上條狀鐵路北側即進入後車站商圈（建成町與下奎府町，今華陰街／太原路一帶），涵蓋位於建成町一丁目 229 番地的蓬萊ホテル（蓬萊旅館）與較城內略低矮的二層磚木混合批發街屋。
+為避免 3D 場景呈現現代臺北的交通壅塞感，街道動態物件必須嚴格控制在 1940 年代歷史密度。臺北市於 1928 年中止路面電車敷設計畫，改由市役所於 1930 年 5 月成立臺北市營巴士，初期僅 35 輛、9 條路線，三個月後增至 65 輛，至昭和 16 年（1941）擴充至 14 條路線、總長 96 公里（同時並存民營公車與總督府交通局局營長程巴士）。建議在忠孝西路、館前路與中山南路共配置 4–6 輛復古市營巴士（下半深墨綠 #2F4A3E、上半米白 #D9D2C0），並於車站廣場與臺灣鐵道飯店前點綴少量出租馬車（有歷史照片實證）、人力車、自行車與極少數小客車，所有動態運具均須強制遵守靠左行駛（「左側通行」）動線。
+四、寫實去飽和 1940 年代建築色彩校準與 AI Studio PBR 材質生成規範
+日治時期留存的彩色繪葉書（明信片）多採手工上色，普遍存在紅磚過於鮮豔、屋瓦偏藍與對比失真等問題；若直接取樣繪葉書色票輸入 Three.js，在 WebGL PBR 光照下極易呈現失真的塑膠玩具感。為兼顧歷史質感與物理渲染真實度，本報告依據建築史學者堀込憲二針對日治臺灣近代建築外牆磁磚變遷之研究，並參照現存古蹟實物風化狀態，建立「寫實去飽和（Desaturated Realistic Calibration）」色彩工程準則。
+堀込憲二將日治時期臺灣建築外牆面材與色彩潮流歸納為三個明確階段，而 1940 年的臺北車站周邊恰好完整並存這三個時期的建築遺產。第一階段為明治至大正初期（1900s–1920 初）的紅色系辰野風格，以紅磚搭配白色水平仿石飾帶為代表，涵蓋臺灣鐵道飯店（1908）、三井倉庫（1914）、臺北州廳（1915）、鐵道部廳舍及臺大醫院舊館；考量臺北盆地高濕度氣候與 20 至 30 年自然風化，至 1940 年磚色應大幅降飽和並混入深灰褐色（校準為 #8A3E32），白飾帶則壓低明度至暖象牙灰白（#D5CFC4）以避免 WebGL 過曝。第二階段為 1923 年關東大地震後至 1930 年代中葉的黃褐色面磚與洗石子系，隨著鋼筋混凝土普及，北投窯廠生產之非釉面壓紋十三溝面磚（表面具十三道凹凸折線以降低反光，亦有七溝、九溝製品）與洗石子逐步取代紅磚；大阪商船台北支店（1937）、臺北郵局（1930）與第三代臺北車站（1940–41）即分別呈現黃褐／卡其色溝面磚（#8E7A56）與水泥細粒洗石子（#9E9B93）的典型風貌。第三階段為 1930 年代後期至戰時的國防色（青灰／橄欖綠）面磚系，以 1940 年完工之臺北市役所（行政院）與同期防空時期街屋為代表，採低明度青灰橄欖綠（#666C5B）。須補充學界考證脈絡：臺大文獻指出早期日本原典並未記載十三溝面磚問世之初即專為防空用途，其溝紋原亦具立面防污與工藝美學功能；惟至 1940 年戰時氛圍下，青灰綠低反光面磚確已成為官方推廣與臺北街景中極具辨識度的色彩層次。
+PBR 材質參數與 AI Studio 程序化貼圖生成規格表
+下表所列 16 組 MeshStandardMaterial 參數係依前述日治建築材料史考證與臺北氣候風化特性所訂定之工程校準基準值（並非 1940 年代實測分光數據）。為避免 WebGL 出現單調純色平面，建置時應透過 HTML5 Canvas 程序化繪圖或 AI Studio 無縫貼圖生成（Seamless Tileable Texture），同步產出反照率（map）與凹凸／粗糙度貼圖（bumpMap／roughnessMap）：
+材質名稱
+	校準 Hex
+	RGB
+	Roughness
+	Metalness
+	適用建築與場域
+	AI Studio 貼圖／Canvas 紋理生成指令
+	辰野紅磚
+	#8A3E32
+	(138, 62, 50)
+	0.88
+	0.02
+	鐵道飯店、臺北州廳、三井倉庫、鐵道部、臺大醫院舊館
+	交錯砌磚紋理配灰縫（#ABA498），疊加 15% 深灰褐潮濕風化與垂直水痕噪點
+	白仿石飾帶
+	#D5CFC4
+	(213, 207, 196)
+	0.78
+	0.02
+	辰野式水平飾帶、臺北州廳門廊、博物館柱身
+	暖象牙灰白切石接縫＋細微礦物顆粒，嚴禁純白 #FFFFFF 導致曝光失真
+	黃褐十三溝面磚
+	#8E7A56
+	(142, 122, 86)
+	0.75
+	0.04
+	大阪商船、臺北郵局、日治後期商辦
+	生成高頻垂直 13 道凹凸摺線 Bump Map，模擬北投窯廠非釉面壓紋磚
+	國防色青灰綠面磚
+	#666C5B
+	(102, 108, 91)
+	0.78
+	0.04
+	臺北市役所（1940 行政院）、防空時期公署與街屋
+	低明度青灰橄欖綠＋13 道溝紋凹凸貼圖，磚塊間加入微幅窯變明度差
+	洗石子外牆
+	#9E9B93
+	(158, 155, 147)
+	0.84
+	0.03
+	第三代臺北車站、表町／榮町現代主義街屋、勸業銀行
+	Canvas 高頻撒佈寒水石白點與宜蘭石深灰細粒，配分格伸縮縫線條
+	古典灰白仿石
+	#C6C0B4
+	(198, 192, 180)
+	0.80
+	0.02
+	臺灣總督府博物館、臺北公會堂基座與山牆
+	方整砌石（Ashlar）溫潤石灰岩色調，陰影凹槽處微偏冷灰
+	氧化銅綠圓頂
+	#4F7568
+	(79, 117, 104)
+	0.55
+	0.35
+	臺北州廳中央圓頂、臺灣總督府博物館圓頂
+	1915 落成至 1940 已歷 25 年氧化，呈穩重灰銅綠分片肋條銅板（非螢光綠）
+	黑灰石板瓦屋頂
+	#3D4147
+	(61, 65, 71)
+	0.82
+	0.05
+	鐵道飯店馬薩屋頂、臺北州廳兩翼、鐵道部廳舍
+	天然魚鱗狀石板瓦重疊圖樣，深藍灰帶細微板岩方向性光澤
+	日式燻瓦／黑瓦
+	#33363A
+	(51, 54, 58)
+	0.76
+	0.08
+	明石町知事官邸與官舍群、大阪商船興亞式屋頂、北門屋面
+	連續波浪狀日式筒瓦凹凸貼圖，微帶霧面碳黑反光
+	雨淋板／檜木深褐
+	#4A3A2E
+	(74, 58, 46)
+	0.85
+	0.00
+	明石町日式大官舍雨淋板與圍牆、後車站木造街屋
+	水平疊合木板（下見板張）接縫陰影，呈現塗佈防腐焦油之風化深褐木色
+	北門安山岩基座
+	#7C766D
+	(124, 118, 109)
+	0.90
+	0.02
+	臺北府城北門（承恩門）城座與拱洞
+	觀音山石與唭哩岸石交錯砌築之暖灰粗石紋理
+	北門朱紅灰泥
+	#923A30
+	(146, 58, 48)
+	0.86
+	0.01
+	承恩門二樓封閉式磚牆外立面
+	沉穩閩南傳統暗朱紅，帶灰泥微裂與局部風化質感
+	1940s 柏油碎石路
+	#525457
+	(82, 84, 87)
+	0.92
+	0.00
+	三線道、表町通、榮町通主要車道
+	瀝青與碎石粗粒噪點，不含現代黃白熱塑車道標線
+	騎樓與人行道鋪面
+	#A8A399
+	(168, 163, 153)
+	0.88
+	0.00
+	3.64 m 亭仔腳、安全島步道、車站前廣場
+	灰白水泥分塊格線與紅磚／石材路緣收邊
+	鐵路道碴碎石
+	#6B6760
+	(107, 103, 96)
+	0.95
+	0.00
+	臺北車站地上多股軌道區、臺北機關庫與扇形車庫
+	灰色花崗岩／安山岩碎石鋪底，夾雜深褐枕木與鐵鏽鋼軌
+	市營巴士烤漆車身
+	#2F4A3E
+	(47, 74, 62)
+	0.45
+	0.25
+	臺北市役所市營巴士（搭上半部米白 #D9D2C0）
+	雙色分界車身烤漆，呈現中度金屬反光與輪拱微塵
+	五、可直接參考之分區影像、地圖、模型與學術文獻資產庫
+下列資產庫系統化歸檔本次檢索可驗證之外部連結，可直接作為匯入 Google AI Studio 多模態視覺脈絡或交由回溯驗證代理查核的第一手依據。須留意跨年代圖資之時間基準差異：1928 年《臺北市職業別明細圖》早於目標年 12 年（不含 1937 年大阪商船、1940 年市役所與三代車站），而 1944–1945 年美軍地圖與航照晚於目標年 4–5 年（反映 1945 年 5 月大空襲前夕之最完整建置態），兩者交叉套疊即可精準夾逼出 1940 年的真實街廓。
+1. 中研院美軍轟炸前地圖（含建物標註）與航照圖資
+來源類型
+	典藏機構／圖名與年代
+	核心參考價值（對 3D 建模之用途）
+	直接查核連結
+	美軍城市地圖詮釋
+	中研院 GIS 專題：A.M.S. L991《Taihoku-Matsuyama》（1945 初版）
+	依 1944–45 航照採平面測製法繪製，標註臺北驛、官署、倉庫與日文拼音町名（含美軍判釋建物名稱）
+	https://gis.rchss.sinica.edu.tw/mapclub_202400808/
+	美軍地圖高解析圖檔
+	Wikimedia Commons：1944–45 美軍臺北－松山地圖（臺北車站至雙連段）
+	提供 2,048×1,280 局部裁切並溯源至 5,947×4,860 原圖（City Plans Taihoku-Matsuyama.jpg），核對軌道股道與北門街廓
+	https://commons.wikimedia.org/wiki/File:North_Taihoku_City_in_1945_(Taihoku_-_Soren_station).jpg
+	歷史地圖分類庫
+	Wikimedia Commons：Category:Old_maps_of_Taipei
+	含 8.94 MB 原寸美軍地圖與《1940 年測量原圖中的日式宿舍群》
+	https://commons.wikimedia.org/wiki/Category:Old_maps_of_Taipei
+	百年歷史地圖套疊系統
+	中研院「臺灣百年歷史地圖」（含 1945 美軍航照影像圖層）
+	支援與現代地圖比對，驗證第三代車站、扇形車庫、明石町官舍與鐵道飯店真實屋頂投影
+	https://gissrv4.sinica.edu.tw/gis/twhgis/mapcompare/
+	美軍航照與轟炸月報
+	中研院 AFHRA 徵集成果：1945 年 5 月美軍轟炸任務月報與航照
+	查核臺北城區高空偵照與目標判釋，並收錄鄧南光 1945 年轟炸後臺北城區老照片參考資訊
+	https://gis.rchss.sinica.edu.tw/GIArchive/%E7%BE%8E%E5%9C%8B%E7%A9%BA%E8%BB%8D%E6%AD%B7%E5%8F%B2%E9%83%A8afhra%E5%BE%B5%E9%9B%86%E6%88%90%E6%9E%9C/%E7%BE%8E%E8%BB%8D%E8%BD%9F%E7%82%B8%E4%BB%BB%E5%8B%99%E6%9C%88%E5%A0%B1%EF%BC%9A408bq-may-1945/
+	1945 空襲航空實拍
+	Wikimedia Commons：Taihoku Air Raid 1945.jpg（1945/5/31）
+	呈現轟炸當下臺北城中區街廓鳥瞰與屋頂陰影尺度
+	https://commons.wikimedia.org/wiki/File:Taihoku_Air_Raid_1945.jpg
+	1930 年代站前低空斜拍
+	Wikimedia Commons：Aerial photograph of the Taihoku Railway Station circa 1930
+	由飛機向東北俯瞰臺北驛、三線道與街廓立體空間關係
+	https://commons.wikimedia.org/wiki/File:Aerial_photograph_of_the_Taihoku_Railway_Station_and_its_surroundings_circa_1930.jpg
+	2. 工商明細地圖與官方市街圖（含商店與建物名稱）
+來源類型
+	圖名與出版年代
+	核心參考價值
+	直接查核連結
+	工商明細地圖 WMTS
+	中研院 1928 年《臺北市職業別明細圖》互動圖層
+	逐戶標註表町、榮町、本町、北門町每一間商店、旅館、銀行與商行名稱
+	https://gis.sinica.edu.tw/showwmts/index.php?s=taipei&l=Taipei_1928
+	明細圖典藏說明頁
+	中研院地圖與遙測影像數位典藏計畫（1928 職業別明細圖）
+	查閱圖幅編製背景與圖例判讀
+	https://gis.rchss.sinica.edu.tw/mapdap/archives/6697/
+	臺北市役所官方市街圖
+	開放博物館：1930 年 3 月臺北市役所《臺北市地圖》（1:10,000）
+	核對計畫道路、鐵路支線與行政町界
+	https://openmuseum.tw/muse/digi_object/4b9e9e99caf98cbf5e1e1d4ffabc0b33
+	1934 觀光旅館案內圖
+	文化部國家文化資料庫：昭和 9 年《臺北市街之圖》（附旅館案內）
+	交叉驗證車站周邊旅館與觀光動線分布
+	https://collections.culture.tw/Object.aspx?SYSUID=11&RNO=MjAxMC4wMTUuMDI0NA==
+	3. 1910 年代早期影像、日治明信片（繪葉書）、1940s 街拍與戰後初期照
+針對您特別要求的「1910 年代總督府拍攝之館前路／重慶南路／忠孝西路／新公園／後車站建築影像」，本批公開典藏已涵蓋 1910 年前後之臺北車站、明治時期鐵道飯店、1915 年臺北州廳與總督府博物館早期影像；惟總督府 1910 年代針對重慶南路、忠孝西路全線與後車站所攝之成套官方相簿未見於公開直連頁面，後續可優先至國家圖書館「臺灣記憶」與國立臺灣歷史博物館檢索《臺灣教材寫真集》等官版相簿補足。
+涵蓋地標／街區
+	影像內容與年代
+	典藏來源
+	直接查核連結
+	1910s 早期臺北車站參照
+	清末至日治初期臺北車站與頁面內嵌之 Taihoku Railway Station circa 1910.jpg 連結
+	Wikimedia
+	https://commons.wikimedia.org/wiki/File:Cca110001-hp-pb01331300701-i.jpg
+	第三代臺北車站（1940）
+	1940 年完成之鋼骨鋼筋混凝土臺北驛黑白照
+	國家圖書館
+	https://tm.ncl.edu.tw/article?u=005_001_0000358693
+	第三代臺北車站與市營公車
+	1941 落成之現代主義方塊水泥站體與公車街景
+	文化部
+	https://tcmb.culture.tw/zh-tw/detail?indexCode=MOCCOLLECTIONS&id=144000003224
+	臺北驛月台雨棚（ホーム上家）
+	臺北驛竣工紀念明信片（展示地上月台與大跨距雨棚構造）
+	臺大圖書館
+	https://dl.lib.ntu.edu.tw/s/postcard/item/682189
+	站前市營巴士實照（1935）
+	1935 年臺北市營巴士停靠臺北驛前廣場實拍
+	Wikimedia
+	https://commons.wikimedia.org/wiki/File:A_vehicle_of_Taihoku_Municipal_Bus_before_Taihoku_Railway_Station_1935.jpg
+	臺灣鐵道飯店全景合輯（含明治時期）
+	含明治時期原貌、1917 入口大廳與 1930s 全景等十餘張高解析圖
+	Wikimedia
+	https://commons.wikimedia.org/wiki/Category:The_Taiwan_Railway_Hotel
+	鐵道飯店仰視與出租馬車
+	鐵道飯店仰視黑白明信片、飯店前出租馬車實拍（兩筆典藏）
+	文化部
+	https://tcmb.culture.tw/zh-tw/detail?indexCode=MOCCOLLECTIONS&id=11000000648 與 https://tcmb.culture.tw/zh-tw/detail?indexCode=Culture_Object&id=659533
+	館前路（表町通）全景明信片
+	表町通 38 號明信片（同框鐵道飯店、三井物產、華南銀行）
+	臺大圖書館
+	https://dl.lib.ntu.edu.tw/s/postcard/item/682117
+	館前路（表町通）街屋招牌
+	表町通 24 號明信片（含日華生命與料理壽司招牌細節）
+	臺大圖書館
+	https://dl.lib.ntu.edu.tw/s/postcard/item/682204
+	衡陽路（榮町通）商街與招牌
+	榮町三丁目通明信片（含藤澤商店、岩田珊瑚店、山田洋服店）
+	臺大圖書館
+	https://dl.lib.ntu.edu.tw/s/postcard/item/682135
+	榮町重慶南路口慶典街景
+	1938–1940s 衡陽路×重慶南路路口臺灣神社祭典街景
+	Wikimedia
+	https://commons.wikimedia.org/wiki/File:Sakae_Taihoku_at_the_festival_of_Taiwan_Shrine.jpg
+	榮町夜間街景與燈火（1930s）
+	臺北高校學生於榮町路口夜景（校準夜間街燈與騎樓照明）
+	Wikimedia
+	https://commons.wikimedia.org/wiki/File:Students_of_Taihoku_High_School_at_a_intersection_in_Sakae_Taihoku_at_night.jpg
+	新公園與總督府博物館（1915+）
+	新公園望向博物館明信片（含園林景觀與正立面）
+	臺大圖書館
+	https://dl.lib.ntu.edu.tw/s/postcard/item/682150 與 https://dl.lib.ntu.edu.tw/s/postcard/item/41409
+	臺北放送局（1931）
+	1931 年臺北放送局建築舊照（新公園內）
+	Wikimedia
+	https://commons.wikimedia.org/wiki/File:THK_Taipei_Broadcasting_Station_1931.jpg
+	北門、臺北郵局與平交道同框
+	承恩門、後方 1930 臺北郵局新廳舍與地上鐵路平交道同框照
+	文化部
+	https://tcmb.culture.tw/zh-tw/detail?indexCode=MOCCOLLECTIONS&id=144000003024
+	臺北州廳（1915 正面與側面）
+	1915 落成正面照與 1915–1945 側面照（核對圓頂與兩翼）
+	Wikimedia
+	https://commons.wikimedia.org/wiki/File:Taihoku_Prefecture_government_building_c._1915.jpg 與 https://commons.wikimedia.org/wiki/File:Side_view_of_the_office_building_of_Taihoku_Prefecture.jpg
+	1940 年代寫實街拍（李火增）
+	攝影家李火增 1940 年前後所攝公會堂前、三井周邊與太平町街景（高解析，校準服飾、招牌與低車流密度）
+	Wikimedia
+	https://commons.wikimedia.org/wiki/Category:Works_by_Huozeng_Li 與 https://commons.wikimedia.org/wiki/File:Street_in_Taihei-ch%C5%8D_Taihoku_1940.jpg
+	戰後初期（1945–1948）對照
+	收錄 Taipei station in 1948.jpg（未改建前第三代車站）、Taipei Taihoku Oveview 01.jpg 及 1945 城中轟炸廢墟照
+	Wikimedia
+	https://commons.wikimedia.org/wiki/Category:Historical_images_of_buildings_in_Taipei 與 https://commons.wikimedia.org/wiki/File:Ruins_after_the_bombardment_in_Taihoku_1945.jpg
+	4. 現存古蹟高解析度街景參考庫（校準真實尺度與立面細部）
+針對至今仍留存且外觀保持高度原貌的核心建築，AI Studio 可直接比對下列現存古蹟圖庫取得各角度立面與屋頂細節：
+1. 大阪商船台北支店（國家攝影文化中心，48 張）與三井物產舊廈（43 張）：https://commons.wikimedia.org/wiki/Category:Guanqian_Road_(Taipei)
+2. 臺北州廳（監察院，138 張）與臺北市役所（行政院，116 張）：https://commons.wikimedia.org/wiki/Category:Buildings_in_Zhongzheng_District,_Taipei
+3. 臺北郵局（含 1933 舊照與 129 張現存各角度）：https://commons.wikimedia.org/wiki/Category:Taipei_Post_Office
+4. 北門承恩門（含 1934 舊照與現況全景）：https://commons.wikimedia.org/wiki/Category:North_Gate_of_Taipei_City
+5. 三井物產株式會社舊倉庫（4,352×3,264 正立面高解析）：https://zh.wikipedia.org/zh-tw/File:Former_Mitsui_&_Co._Taipei_warehouse_20191012a.jpg
+6. 1940 臺北市尹官舍（徐州路 46 號，校準同年日式高等官舍構造與車寄）：https://nchdb.boch.gov.tw/assets/overview/historicalBuilding/20180831000001
+5. 鐵道部園區復原模型、樂高模型、民間繪圖與碩博士研究文獻
+類別
+	典藏／模型／論文名稱
+	關鍵建模參考價值
+	直接查核連結
+	鐵道部園區 1/80 動態模型
+	國立臺灣博物館鐵道部園區二樓：地上臺北車站、扇形車庫、大面積條狀股道與月台（附 4,592×2,584 扇形車庫模型實照）
+	目前公開實體模型中最具代表性且完整呈現地上軌道、月台與臺北扇形車庫空間關係之立體參照（須注意該動態模型主景設於 1970–80 年代第三代車站末期與 1910 年代臺北工場，還原 1940 場景時須剔除 1970 年代後期高架橋與現代招牌）
+	https://commons.wikimedia.org/wiki/File:%E8%87%BA%E5%8C%97%E6%89%87%E5%BD%A2%E8%BB%8A%E5%BA%AB%E6%A8%A1%E5%9E%8B.jpg
+	臺灣鐵道飯店微縮模型
+	鐵道部園區 G202 展廳「鐵道車站」實景模型（民間部落格展覽紀錄）
+	核對臺灣鐵道飯店「口」字形中庭屋頂與立面立體結構
+	https://tripper.tw/railway-department-park/
+	樂高（LEGO）官方與民間模型
+	鐵道部台北工場樂高模型（文化部紀錄）、臺北建城 130 週年公共藝術樂高模型、民間創作者戴樂高《北門》積木作品
+	提供模組化塊體拆解與建築立面色彩分層參考
+	https://tcmb.culture.tw/zh-tw/detail?indexCode=Culture_Place&id=601445
+	民間建築復原繪圖與專書
+	凌宗魁著、鄭培哲繪《紙上明治村》系列（專文考據鐵道飯店、大阪商船、菊元百貨與榮町街屋）
+	考證拆除前已消失建築及戰前原貌之立面線條與色彩
+	https://pansci.asia/archives/365807
+	文化資產保存計畫書
+	文化部《鐵道部周邊／北門視域管制計畫書（公展版 1080628）》
+	提供北門高度（約 15 m）、郵局高度（<25 m）、鐵道部基準高度（16 m）、三線道圓環與視點分析圖
+	https://data.boch.gov.tw/upload/file/2019-07-02/544f64e9-7d0e-4118-b410-d1d8d164ae2a/%E8%A8%88%E7%95%AB%E6%9B%B8%E5%85%AC%E5%B1%95%E7%89%88%201080628.pdf
+	碩士論文（旅宿與站前空間）
+	蔣寅文《日治時期臺灣鐵道飯店與旅宿空間研究》（國臺圖全文）
+	詳考臺灣鐵道飯店、臺北驛大食堂及吾妻旅館、朝陽號等車站周邊旅宿經營與空間配置
+	https://www.ntl.edu.tw/public/ntl/4216/%E7%A2%A9%E5%84%AA-%E8%94%A3%E5%AF%85%E6%96%87-%E5%85%A8%E6%96%87.pdf
+	碩士論文（表町／榮町與尺度）
+	王慧瑜論文（考據 1922 町名改正、1928 職業明細圖與 1 間 = 1.818 m 尺度換算）
+	驗證商店街分布、建築面積換算與商業活動
+	https://www.ntl.edu.tw/public/ntl/4216/%E7%8E%8B%E6%85%A7%E7%91%9C%E5%85%A8%E6%96%87.pdf
+	碩士論文（官舍與亭仔腳規制）
+	沈孟穎論文（日治時期公共住宅、亭仔腳與判任官舍標準）
+	作為明石町官舍群與街廓亭仔腳程序化生成之尺寸規範
+	https://www.ntl.edu.tw/public/ntl/4216/%E6%B2%88%E5%AD%9F%E7%A9%8E%E5%85%A8%E6%96%87.pdf
+	建築磁磚色彩專論
+	堀込憲二《日治時期臺灣近代建築外牆磁磚形式與色彩變遷之研究》＆《建築師雜誌》十三溝面磚專文
+	寫實去飽和 1940 年代紅磚→黃褐→國防色面磚之核心學術依據
+	https://app.architw.org.tw/main/app_other_journal/267.pdf
+	六、Google AI Studio 工程指令思維主提示詞（Master Engineering Prompt）
+以下提示詞參照第三方技術解析所歸納之 Google AI Studio 單入口多階段工程規範寫法設計，採用結構化 Markdown 規格語法。所有未有公開原始藍圖之局部工程推估值（如三線道 40 m 內部分隔比例、三代車站長寬推估）皆於指令中顯式標註 [EST]，以便後續依影像或個人雲端資料微調。您可直接複製以下區塊貼入 Google AI Studio，並附上第五節之關鍵歷史照片作為多模態視覺參考。
+PROJECT SPECIFICATION: TAIHOKU 1940 (1km Radius around 3rd-Gen Taipei Station)
+ROLE: Principal WebGL / Three.js Graphics Engineer & Historical Architectural Reconstructionist
+1. OBJECTIVE & ARCHITECTURE
+Build an interactive, browser-executable 3D historical urban reconstruction of Taihoku (Taipei), 1940–1941 (pre-WWII Allied bombing) centered on the 3rd-Generation Taipei Railway Station (臺北驛) within a 1,000-meter radius, modeled after a structured multi-stage WebGL engineering pipeline.
+* Tech Stack: Single-file HTML5 + ES Module Three.js (three, OrbitControls), WebGL2 PBR rendering (ACESFilmicToneMapping, PCFSoftShadowMap), procedural HTML5 Canvas 2D PBR textures (map, bumpMap, roughnessMap), and a clean minimalist HUD overlay.
+* Execution Discipline: Execute a 4-stage internal workflow before outputting final code:
+   1. SPATIAL_SCHEMA: Validate all 26 landmark coordinates (+X = East, +Z = South, +Y = Up, 1 unit = 1 meter) and primary road axes.
+   2. PBR_TEXTURE_SYNTH: Procedurally generate desaturated 1940s textures (13-groove vertical tiles, Tatsuno red brick with white bands, washed terrazzo noise, oxidized copper patina, weathered hinoki siding, rail ballast) using offscreen <canvas> generators—NO flat plastic solid colors and NO oversaturated postcard hues.
+   3. MODULAR_LANDMARK_BUILDER: Construct LOD0 (0–500 m) high-detail landmarks, LOD1 (500–1,000 m) recognizable silhouette landmarks, LOD2 (>1,000 m) rim horizon markers, procedural 3.64 m arcade shophouses (亭仔腳), and the ground-level multi-track railway yard with roundhouse (臺北扇形車庫).
+   4. SELF_VERIFICATION: Audit scale ratios against verified reference heights, verify left-hand traffic (左側通行) lane vectors, prevent z-fighting on overlapping road/sidewalk planes, and apply InstancedMesh for palm trees, streetlamps, and background shophouses.
+2. COORDINATE SYSTEM & ROAD GEOMETRY (STRICT METRIC)
+* Origin (0, 0, 0): Front center of 3rd-Gen Taipei Station (WGS84 25.0478°N, 121.5170°E).
+* San-sen-dō Boulevards (三線道路, Nominal Width = 40.0 m; historical plan range 45.5–72.7 m):
+   * North Line (忠孝西路, runs E–W around Z = +45 m from X = -700 m to +950 m)
+   * East Line (中山南路, runs N–S around X = +280 m from Z = +45 m to +950 m)
+   * Default 40 m cross-section split [EST — adjust per 1945 aerial photo]: 2 landscaped medians (3.5 m each) planted with royal palms (大王椰子) and fan palms (蒲葵), dividing 1 central carriageway (16 m) + 2 outer side lanes (6 m each) + 2 sidewalks (2.5 m each).
+   * Roundabouts: North Gate Roundabout (北門圓環) at (-584.9, +22.2) and Prefectural Hall Roundabout at (+280, +135).
+* Primary Urban Avenues (Width = 15–20 m):
+   * 表町通 (Guanqian Rd, X = -200 m, N–S ceremonial axis aligning Taipei Station front plaza directly with Governor-General Museum at (-201.7, +553.9)).
+   * 本町通 (Chongqing S. Rd, X = -380 m), 榮町通 (Hengyang Rd, Z = +610 m, E–W "Taihoku Ginza").
+* Mandatory Covered Arcades (亭仔腳): All commercial street-facing buildings along Omotemachi, Sakaemachi, Honmachi, and Back-Station MUST recess ground floor walls by 3.64 m (2 ken) with rhythmic arcade columns.
+3. LANDMARK MASTER ARRAY (26 LANDMARKS: LOD0 / LOD1 / LOD2)
+Place landmarks precisely at these (X, Z) coordinates:
+* LOD0 (0–500 m — 11 Core High-Detail Landmarks):
+   1. Taihoku_Station_3rdGen at (0, 0): Symmetric SRC modernist geometric block (~3,926.7 m² footprint from historical railway records; placeholder massing [EST] ~90m W × 44m D × 14–16m central hall H), washed terrazzo #9E9B93, no pitched gables or round arches, projecting portico canopy; directly north (Z = -30 m to -140 m) build wide parallel ground-level rail tracks with long covered island platforms (ホーム上家, cross-check count against 1945 US Army map & Railway Dept Park 1/80 model).
+   2. Taihoku_Roundhouse (臺北扇形車庫/機關庫) at (+221.9, -99.7): Circular turntable pit + fan-shaped locomotive shed with radial spur tracks extending east of station platforms (cross-check bay count & radius against Railway Dept Park 1/80 model).
+   3. Taiwan_Railway_Hotel (臺灣鐵道飯店) at (-181.5, +177.2): Site 3,069 ping (10,145.5 m², ~100m × 101m block), building footprint 620 ping (2,049.6 m²), courtyard 口-shape, 3 stories + steep dark slate Mansard roof (#3D4147) with dormer windows, Tatsuno red brick (#8A3E32) + white stone bands (#D5CFC4), main entrance facing East onto Omotemachi-dōri, outdoor stage pavilion & landscaped grounds.
+   4. Osaka_Shosen_Taipei (大阪商船臺北支店) at (-332.8, +121.9): 3-story RC modernist facade in ochre 13-groove tile (#8E7A56) + washed terrazzo, topped at the street corner with a distinctive Kōa-shiki (興亞式) Japanese black-tiled corner tower.
+   5. Mitsui_Bussan_Building (三井物產舊廈) at (-211.8, +432.0): 3 extra-high stories (equivalent to 5-story building height), crisp horizontal window frames, raised corner/end gables with pinnacles and vertical pilasters.
+   6. Mitsui_Warehouse (三井倉庫, original 1940 site) at (-484.1, 0.0): 2-story red brick (#8A3E32), 1F 248.9 m² with 3 arched bays (4 pillars), 2F 290.1 m² with 3 vertical rectangular windows, hipped roof + central gables on front/back facades.
+   7. Taihoku_City_Hall_1940 (臺北市役所, present Executive Yuan) at (+363.1, +88.6): Symmetric civic modernist complex clad strictly in wartime Defense Olive 13-groove tiles (#666C5B) (cross-check exact wing geometry against present Executive Yuan photo archive).
+   8. Taihoku_Prefectural_Hall (臺北州廳, present Control Yuan) at (+353.0, +210.5): L-wing Renaissance red brick + white stone bands, prominent corner entrance crowned by an oxidized copper-green central dome (#4F7568) and slate-roofed wings.
+   9. Akashicho_Governor_Residence_Cluster (明石町臺北州知事官邸及對面成排日式大官舍) at (+211.8, +199.4): Directly across East San-sen-dō from Prefectural Hall; low-density cluster of high-rank Japanese official residences featuring weathered dark hinoki clapboard walls (#4A3A2E), black smoked ceramic tiled roofs (#33363A), perimeter walls, porte-cochères (車寄), and dense courtyard trees.
+   10. Azuma_Ryokan (吾妻旅館) at (-121.0, +221.5): Large 2–3 story Japanese-style inn on Omotemachi 2-chōme.
+   11. Back_Station_District (後車站商圈, 建成町/下奎府町) around (-151.3, -288.0): 2-story brick/timber shophouses & inns (e.g., Horai Hotel) north of the rail tracks.
+* LOD1 (500–1,000 m — 13 Mid-Range Landmarks):
+   * Land_Bank_Kangyo (-262.2, +465.2) | Governor_General_Museum (-201.7, +553.9) (classical portico + #4F7568 copper dome) | Taihoku_New_Park (-191.6, +720.0) | Taihoku_Broadcasting_Station (-121.0, +808.6) | Taihoku_Post_Office (-574.9, +110.8) (3-story, <25 m H, #8E7A56 tile, verify 1933 pre-war entrance portico) | North_Gate_ChengEn (-584.9, +22.2) (~15 m H, #7C766D andesite stone base + #923A30 upper brick wall + swallowtail black tile roof) | Railway_Dept_HQ (-635.4, -55.4) (≤16 m H half-timber red brick + rounded corner & twin entry towers + triple classical columns) | Futai_Street_Mansion (-655.5, +144.0) | Kikumoto_Dept_Store (-534.5, +609.3) (tallest Sakaemachi commercial landmark) | Taihoku_Public_Hall (-736.2, +509.6) | NTU_Hospital_Old (+161.4, +775.4) | Taipei_Guest_House (-110.9, +897.3) | Kabayama_Freight_Yard (+907.7, +254.8).
+* LOD2 (>1,000 m — 2 Horizon Rim Anchors):
+   * Governor_General_Office_Tower (-514.3, +864.0) (central red-brick tower silhouette) | Taihoku_Mayor_Residence_1940 (+746.3, +841.9) (East-Gate reference silhouette).
+4. DESATURATED 1940s PBR PALETTE & ATMOSPHERE
+Apply strictly these calibrated base hex values (Roughness / Metalness):
+* Tatsuno Red Brick #8A3E32 (0.88 / 0.02) | White Stone Band #D5CFC4 (0.78 / 0.02)
+* 13-Groove Ochre Tile #8E7A56 (0.75 / 0.04) | Defense Olive Tile #666C5B (0.78 / 0.04)
+* Washed Terrazzo #9E9B93 (0.84 / 0.03) | Classical Stucco #C6C0B4 (0.80 / 0.02)
+* Oxidized Copper Dome #4F7568 (0.55 / 0.35) | Mansard Slate #3D4147 (0.82 / 0.05)
+* Japanese Black Tile #33363A (0.76 / 0.08) | Weathered Hinoki Timber #4A3A2E (0.85 / 0.00)
+* Andesite Stone #7C766D (0.90 / 0.02) | North Gate Vermilion #923A30 (0.86 / 0.01)
+* 1940s Asphalt #525457 (0.92 / 0.00) | Arcade Concrete #A8A399 (0.88 / 0.00) | Ballast #6B6760 (0.95 / 0.00)
+* Atmosphere: Warm subtropical Taipei late-afternoon directional sunlight (#FFF2DC) + subtle humid basin exponential fog (FogExp2('#DCE3E8', 0.00045)) + hemisphere sky/ground ambient bounce.
+5. TRAFFIC, STREET LIFE & INTERACTIVE UI CONTROLS
+* Left-Hand Traffic (左側通行): Animate 4–6 vintage Taipei Municipal Buses (#2F4A3E lower / #D9D2C0 upper) and 6–8 bicycles/rickshaws strictly moving along the left-hand lanes at authentic low 1940s density, plus 1–2 horse-drawn carriages near Taiwan Railway Hotel and 1–2 steam locomotives along the E–W ground rail corridor (Z = -60 m). Place subtle vertical 左側通行 street signs at major junctions.
+* Interactive HUD:
+   * Timeline Slider: [1938 二代站末期] ↔ [1940–41 三代站竣工（預設）] ↔ [1945 空襲前夕] (swaps station geometry & toggles wartime defense/blackout tint).
+   * Camera Bookmarks: 俯瞰全區 (1km) | 表町通軸線 (站前→博物館) | 北門圓環與鐵道部 | 三線道官署與明石町官舍 | 地上軌道與扇形車庫.
+   * Overlay Toggles: 1940 日治町名標籤 / 現代路名對照 / LOD 500m & 1000m 網格 / 日夜光影切換（重現榮町夜燈）.
+6. UNCERTAINTY & TRACEABILITY FALLBACK RULE
+Where exact elevation heights are unavailable from public blueprints, derive proportions strictly from adjacent verified benchmarks (North Gate ≈ 15 m, Railway Dept HQ ≤ 16 m, Post Office < 25 m, standard 1940 floor-to-floor height ≈ 3.6 m) and tag each building mesh with userData.verificationSource pointing to the Archive Traceability Table so missing details can be audited against primary archives.
+七、參考來源回溯與缺口查核機制（Archive Traceability & Fallback Protocol）
+當 Google AI Studio 的建構代理或驗證代理在生成特定建築立面、屋頂桁架、招牌字樣或街區細節時遭遇資訊缺口，禁止直接套用戰後或現代建築外觀（例如誤建 1989 年第四代臺北車站之仿古盝頂，或將臺北市役所誤貼紅磚）。開發者與 AI 代理應依下列回溯查核表執行分級補件：
+建模潛在缺口／容易失真項目
+	第一順位權威查核來源（Primary Source）
+	第二順位備援來源（Fallback Source）
+	無原始圖面時之工程推估準則（Rule-Based Fallback）
+	第三代臺北車站立面比例、大廳窗格與月台雨棚跨距
+	臺大明信片（月台雨棚 682189）；國圖 1940 舊照（005_001_0000358693）；文化部三代站照（144000003224）
+	Wikimedia Taipei station in 1948.jpg；鐵道部園區二樓 1/80 動態模型
+	依文史資料之建築面積 3,926.7 m² 推估矩形量體 ，高度對齊周邊 15–16 m 基準，嚴格採無山牆、無圓拱之現代主義幾何方塊
+	臺北扇形車庫與地上條狀多股鐵道配置
+	Wikimedia 鐵道部園區《臺北扇形車庫模型.jpg》；1944–45 美軍地圖 Taihoku-Soren station 圖幅
+	中研院 1945 美軍航照比對系統（gissrv4.sinica.edu.tw）；鐵道部園區展覽介紹
+	轉車台中心定位於 (+221.9, -99.7)，並務必剔除鐵道部 1970–80 年代動態模型中晚於 1940 年才出現之高架橋與現代招牌
+	臺灣鐵道飯店「口」字中庭、老虎窗與各向立面
+	Wikimedia Category:The_Taiwan_Railway_Hotel 多角度原照；文化部仰視明信片（11000000648）
+	鐵道部園區 G202 臺灣鐵道飯店模型 ；蔣寅文碩士論文；凌宗魁《紙上明治村》
+	鎖定敷地 3,069 坪 與建築面積 620 坪，採三層「口」字平面、辰野紅磚配石板瓦斜屋頂與老虎窗，主入口朝東（表町通）
+	明石町臺北州知事官邸及對面成排日式大官舍之屋頂配置
+	中研院 1945 美軍航照捲簾比對；Wikimedia Category:O[span_342](start_span)[span_342](end_span)ld_maps_of_Taipei（含 1940 年測量原圖日式宿舍群）
+	徐州路 46 號 1940 臺北市尹官舍歷史建築公告與構造實物；沈孟穎碩士論文判任官舍規制
+	依 1940 年和洋混合高等官舍標準：寄棟／切妻黑燻瓦屋頂、車寄玄關、深褐雨淋板外牆與高圍牆庭園，配置於臺北州廳西側三線道對面
+	臺北郵局 1940 年戰前原貌
+	Wikimedia Taihoku Post & telegraph Office around 1933.jpg；文化部北門郵局同框舊照（144000[span_299](start_span)[span_299](end_span)003024）
+	文化部古蹟公告（19920814000001）；中華郵政 1930 落成營業大廳檔案
+	建築總高控制於 25 m 以內，維持三層樓西洋古典三段立面與溝面磚質感，並依 1933 舊照檢核戰前主入口細節
+	臺北州廳（監察院）與臺北市役所（行政院）精細立面與色彩
+	Wikimedia 1915 州廳正／側面照；Category:Buildings_in_Zhongzheng_District,_Taipei 現存古蹟圖庫
+	堀込憲二磁磚變遷研究；中研院 1945 美軍航照檢視兩翼屋頂投影
+	臺北州廳採辰野紅磚＋氧化 25 年銅綠圓頂（#4F7568）；1940 臺北市役所則嚴格採國防色青灰綠十三溝面磚（#666C5B）
+	表町、榮町、本町與後車站非地標商店招牌與樓高
+	中研院 1928《臺北市職業別明細圖》WMTS 圖層 ；臺大榮町／表町通明信片（682117、682135、682204）
+	李火增 1940 年代高解析臺北街拍（Category:Works_by_Huozeng_Li）；王慧瑜碩士論文
+	單層樓高參考日治混凝土建築約 3.6 m 基準，沿街一律設置 3.64 m 亭仔腳，招牌限用繁體漢字與日文假名
+	1940 年代巴士車型、路牌與行道樹品種
+	Wikimedia 1935 站前市營巴士實照；臺大榮町通「左側通行」明信片；文化部鐵道飯店馬車照
+	臺北市營巴士史料（1930–1941 車隊與路線）；田代安定行道樹與蒲葵研究
+	三線道安全島統一配置大王椰子與蒲葵，所有動態運具強制套用左側車道行進向量，並於重要街口立置「左側通行」立牌
+	透過上述「空間座標數據化、建築色彩去飽和物理化、歷史爭點預先除錯化、未公開圖面回溯機制化」四道工程防線，本規格已具備直接交付 Google AI Studio 建置第一版 Three.js 互動原型的完整基礎。後續當您結合個人雲端硬碟中之專屬研究素材（例如進一步細化特定街廓的建築立面、擴充 1910 年代總督府相簿圖檔，或導入自訂 GLSL 著色器與 GIS 向量路網）時，僅需在第六節主提示詞的對應模組替換或追加參數，即可無縫迭代至博物館典藏級的 1940 年臺北數位孿生場景。
+引用的著作
+1. 台北車站今古變遷漫談 - サンジェフの駅, https://sanjeff.pixnet.net/blog/posts/27794137 2. 臺北車站 - 國家文化記憶庫, https://tcmb.culture.tw/zh-tw/detail?indexCode=MOCCOLLECTIONS&id=144000003224 3. Gemini 4 Carbon 用一条提示词重现埃菲尔铁塔的建设过程, https://help.apiyi.com/gemini-4-carbon-eiffel-tower-3d-swarm.html 4. 臺灣近現代校園空間的起源考察日本時代臺北市公, https://tdr.lib.ntu.edu.tw/bitstream/123456789/98354/1/ntu-113-2.pdf 5. Google AI Studio | Chinese Interface - Dae - Greasy Fork, https://greasyfork.org/en/scripts/563438-google-ai-studio-%E7%95%8C%E9%9D%A2%E6%B1%89%E5%8C%96-dae/code 6. 州廳等重要官方建築，均以木構造搭配洋式屋架為主。, https://upload.wikimedia.org/wikipedia/commons/4/43/%E8%87%BA%E4%B8%AD%E5%B8%82%E6%9D%B1%E5%8D%80%E3%80%8C%E5%A4%A9%E5%A4%96%E5%A4%A9%E5%8A%87%E5%A0%B4%E3%80%8D%E8%AA%BF%E6%9F%A5%E7%A0%94%E7%A9%B6%E8%A8%88%E7%95%AB%E6%88%90%E6%9E%9C%E5%A0%B1%E5%91%8A%2B%E5%9C%96%E8%AA%AA%2B%E5%B0%81%E9%9D%A2_201-400.pdf 7. 臺北火車站 - 臺灣記憶Taiwan Memory - 國家圖書館, https://tm.ncl.edu.tw/article?u=005_001_0000358693 8. 高雄車站帝冠式建築遷移保存紀實*, https://www.khm.org.tw/storage/files/3699/original/54060769376482f2704cdd8.pdf 9. 市長官邸 - 國家文化資產網, https://nchdb.boch.gov.tw/assets/overview/historicalBuilding/20180831000001 10. 建築巡禮 - 行政院珍貴史料展示, https://history.ey.gov.tw/structure/ 11. 二二八事件 - 联盟百科, https://zh.unionpedia.org/i/%E4%BA%8C%E4%BA%8C%E5%85%AB%E4%BA%8B%E4%BB%B6 12. 直線、方塊與圓圈：日治時期的臺北市區改正計畫 - 大浪聚, https://bigswell.com.tw/publicspace01/2020/ 13. 西元1905年「臺北全市街市區改正」圖中的大稻埕 - 國家文化記憶庫, https://tcmb.culture.tw/zh-tw/detail?indexCode=Culture_Place&id=333243 14. 三線道路- 藏品資料 - 國立臺灣歷史博物館典藏網, https://collections.nmth.gov.tw/CollectionContent.aspx?a=132&rno=2004.020.0109.0015 15. 日治時期日本殖民政府的重要工程建設- 三線路| eTaiwan | 圖文創作, https://etaiwan.pixnet.net/blog/posts/7032902641 16. 空間視覺化與現代治理性:以日治時期台北都市型態演變為例, http://www.jats.gr.jp/taipei_kenkyukai/paper016.pdf 17. 三線路- 維基百科，自由的百科全書, https://zh.wikipedia.org/zh-tw/%E4%B8%89%E7%B7%9A%E8%B7%AF 18. 台北名所三線路 - 台灣回憶探險團, https://www.twmemory.org/%E5%8F%B0%E5%8C%97%E5%90%8D%E6%89%80-%E4%B8%89%E7%B7%9A%E8%B7%AF/ 19. 國定古蹟臺北府城暨總督府交通局鐵道部保存計畫(草案 ... - 文化資產局, https://data.boch.gov.tw/upload/file/2019-07-02/544f64e9-7d0e-4118-b410-d1d8d164ae2a/%E8%A8%88%E7%95%AB%E6%9B%B8%E5%85%AC%E5%B1%95%E7%89%88%201080628.pdf 20. 全市大眾運輸導向發展（TOD）地區計畫委託規劃案, https://udd.gov.taipei/assets/eBR3Zz1NUFFKUrm2btZHdq/attachs/108%E5%B9%B4%E5%BA%A6-%E3%80%8C%E5%85%A8%E5%B8%82%E5%A4%A7%E7%9C%BE%E9%81%8B%E8%BC%B8%E5%B0%8E%E5%90%91%E7%99%BC%E5%B1%95%EF%BC%88TOD%EF%BC%89%E5%9C%B0%E5%8D%80%E8%A8%88%E7%95%AB%E5%A7%94%E8%A8%97%E8%A6%8F%E5%8A%83%E6%A1%88%E3%80%8D%E7%B8%BD%E7%B5%90%E5%A0%B1%E5%91%8A%E6%9B%B8.pdf 21. 國立臺灣博物館- 維基百科, https://zh.wikipedia.org/zh-tw/%E5%9C%8B%E7%AB%8B%E8%87%BA%E7%81%A3%E5%8D%9A%E7%89%A9%E9%A4%A8 22. 國立交通大學人文社會學系族群與文化碩士班碩士論文, https://thesis.lib.nycu.edu.tw/bitstreams/b53a6e79-8c99-4775-8de4-ca2dd97874a4/download 23. 3.64公尺的人行空間 - 地理資訊科學研究專題中心, https://gis.rchss.sinica.edu.tw/mapclub_20270709/ 24. 台灣公共(國民)住宅空間治理(1910s ~2000s) - 國立臺灣圖書館, https://www.ntl.edu.tw/public/ntl/4216/%E6%B2%88%E5%AD%9F%E7%A9%8E%E5%85%A8%E6%96%87.pdf 25. 日治時期臺北地區日本人的物質生活(1895-1937) - 國立臺灣圖書館, https://www.ntl.edu.tw/public/ntl/4216/%E7%8E%8B%E6%85%A7%E7%91%9C%E5%85%A8%E6%96%87.pdf 26. 左極樂，右地獄：日治時期臺灣「左側通行」 規則之推行*, https://www.ntl.edu.tw/public/Attachment/61813535228.pdf 27. 日治時期繪葉書· Items · 國立臺灣大學圖書館數位典藏館, https://dl.lib.ntu.edu.tw/s/postcard/item?Search=&property%5B0%5D%5Bproperty%5D=1&property%5B0%5D%5Btype%5D=eq&property%5B0%5D%5Btext%5D=(%E8%87%BA%E5%8C%97)%20%E6%A6%AE%E7%94%BA%E9%80%9A%E3%82%8A 28. 周湘雲,《日治時期臺灣熱帶景象之形塑:以椰子樹為中心的研- 究》,臺北, https://schina-publication.hkust.edu.hk/sites/default/files/pubs/Jour-12.2.B07.pdf 29. 你能想像台北以前像威尼斯嗎？三個關於台北的看得見與看不見, https://www.thenewslens.com/feature/taipei-story/8478 30. 三線路上月夜愁北市椰林大道復刻南國舊情綿綿 - 臺北旅遊網, https://www.travel.taipei/zh-tw/news/details/36029 31. (PDF) 灰綠基礎設施之間：臺北市行道樹維護治理 - ResearchGate, https://www.researchgate.net/publication/404227494_huilujichusheshizhijiantaibeishixingdaoshuweihuzhiliBetween_Gray_and_Green_Infrastructures_The_Governance_of_Street_Trees_Maintenance_in_Taipei 32. 臺灣城市圖系列圖組之演進 - 地理資訊科學研究專題中心, https://gis.rchss.sinica.edu.tw/mapclub_20250204/ 33. 臺北市舊町名列表- 維基百科, https://zh.wikipedia.org/zh-tw/%E8%87%BA%E5%8C%97%E5%B8%82%E8%88%8A%E7%94%BA%E5%90%8D%E5%88%97%E8%A1%A8 34. 交通部觀光局景點資訊 - 經緯度,度分秒轉換, https://www.iot-sky.com/iot/scenicspot 35. 日治時期台灣總督府所轄各州廳郡街庄「大字」一覽表 - 現代地政聯盟, https://www.landagent.com.tw/land_history/la_1.htm 36. 台灣新舊地名對照及地政前輩邱新安 - Slideshare, https://www.slideshare.net/slideshow/ss-38084082/38084082 37. 臺北市(州轄市) - 維基百科，自由的百科全書, https://zh.wikipedia.org/wiki/%E8%87%BA%E5%8C%97%E5%B8%82_(%E5%B7%9E%E8%BD%84%E5%B8%82) 38. 臺北城- 維基百科，自由的百科全書, https://zh.wikipedia.org/wiki/%E8%87%BA%E5%8C%97%E5%9F%8E 39. 臺, https://upload.wikimedia.org/wikipedia/commons/f/f4/NLC416-07jh015528-6299_%E7%8D%BB%E6%9B%9D.pdf 40. 日治時期臺北市旭、南門、樺山等三所小學校之建築變遷, https://file.moc.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvT2xkRmlsZXMvQWRtaW5VcGxvYWRzL250bWhpc3RvcnkvYWQxYjAwNmItZGExOC00YzY5LThhNzgtZjlkMzk2OTkzNTU0LnBkZg%3D%3D&n=5pel5rK75pmC5pyf6Ie65YyX5biC5pet44CB5Y2X6ZaA44CB5qi65bGx562J5LiJ5omA5bCP5a245qCh5LmL5bu656%2BJ6K6K6YG3LnBkZg%3D%3D 41. 明石町(台灣) - 維基百科, https://zh.wikipedia.org/wiki/%E6%98%8E%E7%9F%B3%E7%94%BA_(%E5%8F%B0%E7%81%A3) 42. 國史館檔案解密國民黨曾要求參加日產調配機構 - 自由時報, https://news.ltn.com.tw/news/politics/breakingnews/2069637 43. 年09 月18 日114 - 臺北市首座, https://www-ws.gov.taipei/001/Upload/686/relfile/10173/9472016/53df5c1a-2b2e-4609-89c4-55e6ab2f5b09.pdf 44. 漫步幸町日式宿舍群- 台北市長官邸，台北最美文學聚落(齊東詩舍, https://senior.104.com.tw/c/62ef23815953ef0a7401f9f4 45. 市長官邸 - 國家文化記憶庫, https://tcmb.culture.tw/zh-tw/detail?indexCode=BOCH_CountryCulture_12&id=20180831000001 46. 市長官邸藝文沙龍 - 臺北市政府文化局, https://culture.gov.taipei/cp.aspx?n=442386049DD940E1 47. 1943年台北市各ホテル、旅館 - 林小昇之米克斯拼盤, http://linchunsheng.blogspot.com/2011/06/1943.html 48. 日治時期臺灣鐵道旅館之研究（1908–1945）, https://www.ntl.edu.tw/public/ntl/4216/%E7%A2%A9%E5%84%AA-%E8%94%A3%E5%AF%85%E6%96%87-%E5%85%A8%E6%96%87.pdf 49. [台灣老照片]．1913年《台北寫真帖》 - Tony的自然人文旅記, https://tonyhuang39.com/tony1092/tony1092.html 50. 日治時期繪葉書· (臺北) 表町通り· 國立臺灣大學圖書館數位典藏館, https://dl.lib.ntu.edu.tw/s/postcard/item/682117 51. 日治時期繪葉書· 臺北市街表町通(臺北) - 臺大圖書館數位典藏館, https://dl.lib.ntu.edu.tw/s/postcard/item/682204 52. 逆思》城中金石堂專題（上）：跨越一世紀的文創伸展台 - 自由評論網, https://talk.ltn.com.tw/article/breakingnews/2483626 53. H30｜傳承・創生｜榮町衡陽路 - OPEN HOUSE TAIPEI 打開台北, https://www.opentaipei.org/house.html?id=384 54. 日治時期繪葉書· 臺北市街榮町三丁目通(臺北) - 臺大圖書館數位典藏館, https://dl.lib.ntu.edu.tw/s/postcard/item/682135 55. 菊元百貨- 維基百科，自由的百科全書, https://zh.wikipedia.org/wiki/%E8%8F%8A%E5%85%83%E7%99%BE%E8%B2%A8 56. 台北市營巴士- 維基百科，自由的百科全書, https://zh.wikipedia.org/zh-tw/%E5%8F%B0%E5%8C%97%E5%B8%82%E7%87%9F%E5%B7%B4%E5%A3%AB 57. 日本時代的台北市公車 - 莊永明書坊, http://jaungyoungming-club.blogspot.com/2017/05/blog-post.html 58. 《奔騰年代：牧馬中樞的后里馬場》台北鐵道飯店的出租馬車, https://tcmb.culture.tw/zh-tw/detail?indexCode=Culture_Object&id=659533 59. 日治時期台灣近代建築外牆磁磚形式與色彩變遷之研究堀憲二 - Scribd, https://www.scribd.com/document/845560617/%E6%97%A5%E6%B2%BB%E6%99%82%E6%9C%9F%E5%8F%B0%E7%81%A3%E8%BF%91%E4%BB%A3%E5%BB%BA%E7%AF%89%E5%A4%96%E7%89%86%E7%A3%81%E7%A3%9A%E5%BD%A2%E5%BC%8F%E8%88%87%E8%89%B2%E5%BD%A9%E8%AE%8A%E9%81%B7%E4%B9%8B%E7%A0%94%E7%A9%B6-%E5%A0%80%E6%86%B2%E4%BA%8C 60. 日治時期台灣近代建築外牆磁磚形式與色彩變遷之研究 - 月旦知識庫, https://lawdata.com.tw/tw/detail.aspx?no=375386 61. (臺北)臺北州廳 - 臺灣記憶- 國家圖書館, https://tm.ncl.edu.tw/article?u=001_002_0000362168&n=2&d={%22query_words%22:%22%E8%87%BA%E5%8C%97%E5%B7%9E%E5%BB%B3%22,%22page%22:%221%22,%22page_limit%22:%2210%22,%22_hiding%22:0,%22_deleted%22:0,%22_hidingFromList%22:0}&query_words=%E8%87%BA%E5%8C%97%E5%B7%9E%E5%BB%B3 62. 小磁磚．大歷史：聽堀込憲二說「磚」情 - 外交部NGO雙語網站, https://www.taiwanngo.tw/Post/83227 63. （臺北）鐵道飯店 - | 開放博物館, https://openmuseum.tw/muse/digi_object/197f313e447c7877b0696afd58a3ce96 64. H44｜國立臺灣博物館鐵道部園區｜戰時指揮中心、屋桁架, https://www.opentaipei.org/house.html?id=420 65. 十三溝面磚的迷思 - 臺大校史漫談部落格, http://ntuhisgal.blogspot.com/2018/07/1920.html 66. 旅讀建築臺北舊城區街道空間觀察 - 台北村落之聲, https://www.villagetaipei.net/Post?PId=15343 67. 構造遺存型態學：閱讀臺灣日治時期建築立面面磚的觀點Skeuomorph, https://app.architw.org.tw/main/app_other_journal/267.pdf 68. 剝皮寮歷史街區Bopiliao Historic Block, https://www.bopiliao.taipei/about/story 69. 臺大十三溝面磚餅開賣啦 - NTU e-Newsletter - 臺灣大學, https://host.cc.ntu.edu.tw/sec/schinfo/epaper/article.asp?num=1338&sn=15995 70. 1928臺北市職業別明細圖| 中央研究院人社中心GIS專題中心, https://gis.sinica.edu.tw/showwmts/index.php?s=taipei&l=Taipei_1928 71. 二戰末期美軍所繪製臺灣相關地圖 - 地理資訊科學研究專題中心- 中研院, https://gis.rchss.sinica.edu.tw/mapclub_202400808/ 72. 二戰末期美製版臺灣城市圖之判讀 - 地理資訊科學研究專題中心, https://gis.rchss.sinica.edu.tw/mapclub_20260808/ 73. 日治時期繪葉書· (臺北) 新公園博物館 - 臺大圖書館數位典藏館, https://dl.lib.ntu.edu.tw/s/postcard/item/41409 74. File:Taihoku Prefecture government building c. 1915.jpg - Wikimedia, https://commons.wikimedia.org/wiki/File:Taihoku_Prefecture_government_building_c._1915.jpg 75. Category:The Taiwan Railway Hotel - Wikimedia Commons, https://commons.wikimedia.org/wiki/Category:The_Taiwan_Railway_Hotel 76. File:Cca110001-hp-pb01331300701-i.jpg - Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Cca110001-hp-pb01331300701-i.jpg 77. Category:Guanqian Road (Taipei) - Wikimedia Commons, https://commons.wikimedia.org/wiki/Category:Guanqian_Road_(Taipei)?uselang=zh 78. Category:Buildings in Zhongzheng District, Taipei, https://commons.wikimedia.org/wiki/Category:Buildings_in_Zhongzheng_District,_Taipei 79. Category:Taipei Post Office - Wikimedia Commons, https://commons.wikimedia.org/wiki/Category:Taipei_Post_Office 80. Category:North Gate of Taipei City - Wikimedia Commons, https://commons.wikimedia.org/wiki/Category:North_Gate_of_Taipei_City 81. File:Former Mitsui & Co. Taipei warehouse 20191012a.jpg - 維基百科, https://zh.wikipedia.org/zh-tw/File:Former_Mitsui_&_Co._Taipei_warehouse_20191012a.jpg 82. 台北景點 國立臺灣博物館鐵道部。鐵道與博物館迷必逛的鐵道博物館, https://tripper.tw/railway-department-park/ 83. 超越現代主義的臺灣想像：陳其寬的建築與繪畫Taiwanese Cultural, https://www.ntl.edu.tw/public/ntl/4216/06.%E5%8D%9A%E4%BD%B3-%E8%94%A1%E5%AF%A7.pdf 84. 日治時期繪葉書· ホ一ム上家(臺北驛) - 臺大圖書館數位典藏館- 臺灣大學, https://dl.lib.ntu.edu.tw/s/postcard/item/682189 85. 台灣百年歷史地圖多視窗比對, https://gissrv4.sinica.edu.tw/gis/twhgis/mapcompare/ 86. File:A vehicle of Taihoku Municipal Bus before Taihoku Railway, https://commons.wikimedia.org/wiki/File:A_vehicle_of_Taihoku_Municipal_Bus_before_Taihoku_Railway_Station_1935.jpg

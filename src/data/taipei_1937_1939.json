@@ -1,0 +1,394 @@
+{
+  "metadata": {
+    "project": "Taipei_Chengnei_1937_1939_Reconstruction",
+    "historical_era_lock": "1937-1939 (Showa 12-14)",
+    "coordinate_system": {
+      "origin_landmark": "總督府博物館（今國立臺灣博物館）",
+      "origin_wgs84": { "lat": 25.0428, "lon": 121.5150 },
+      "axes": "x_east_m (+East / -West), y_north_m (+North / -South), unit: meters",
+      "engine_mapping_note": "For Three.js/WebGL Y-up: Vector3(x_east_m, y_elevation, -y_north_m)"
+    },
+    "data_provenance_caveat": {
+      "bus_routes": "依據昭和18年(1943)臺北市營巴士路線表擷取行經城內核心之幹線，1937-1939年主幹路網一致；發車間隔為依都市核心區密度推估之模擬基準，實際精確數值應核對《臺北市統計書》。",
+      "coordinates": "由歷史建物現址或考證舊址之 WGS84 近似中心點換算，供場景空間拓樸定錨使用。"
+    }
+  },
+  "landmarks": [
+    {
+      "id": "museum_governor_general",
+      "name_1938": "臺灣總督府博物館",
+      "name_modern": "國立臺灣博物館",
+      "completion_year": 1915,
+      "architectural_style": "新古典主義（多立克柱式、羅馬式圓頂）",
+      "position_m": { "x_east": 0, "y_north": 0 },
+      "facing_direction": "North (向表町通／今館前路軸線)",
+      "approx_height_m": 25.0,
+      "materials": {
+        "primary_wall": { "type": "洗石子仿花崗石牆面", "hex": "#C8C2B4", "roughness": 0.75 },
+        "roof_dome": { "type": "銅瓦圓頂（氧化銅綠）", "hex": "#4E6E64", "roughness": 0.55 },
+        "trim": { "type": "古典線腳與山牆雕塑", "hex": "#D8D3C8", "roughness": 0.7 }
+      },
+      "critical_fix_constraints": "現今外觀幾乎無變化，須 100% 忠實還原正面柱廊、三角山牆與中央圓頂。"
+    },
+    {
+      "id": "mitsui_bussan_taipei_branch",
+      "name_1938": "三井物產株式會社臺北支店（三井總社）",
+      "name_modern": "原三井物產舊廈（今館前路54號，襄陽路與館前路口）",
+      "completion_year": 1920,
+      "architectural_style": "後期文藝復興／辰野式語彙（紅磚、石材飾帶、角樓圓頂）",
+      "position_m": { "x_east": 10, "y_north": 78 },
+      "facing_direction": "South-West (博物館斜對面)",
+      "approx_height_m": 22.0,
+      "materials": {
+        "primary_wall": { "type": "清水紅磚", "hex": "#8E3B2E", "roughness": 0.8 },
+        "horizontal_bands": { "type": "灰白色石材／洗石子水平飾帶", "hex": "#DDD7CA", "roughness": 0.7 },
+        "roof": { "type": "深色石板瓦／銅皮角樓圓頂", "hex": "#3B4248", "roughness": 0.6 }
+      },
+      "critical_fix_constraints": "【強制修正】嚴禁使用戰後改建的現代主義方盒外觀！必須完全依據 1920 年日治時期紅磚古典洋樓與圓頂角樓原貌建構。"
+    },
+    {
+      "id": "taipei_station_2nd",
+      "name_1938": "第二代臺北驛（臺北停車場）",
+      "name_modern": "今忠孝西路與館前路口北側（1939年拆除改建）",
+      "completion_year": 1901,
+      "architectural_style": "文藝復興風格、馬薩式（Mansard）斜屋頂、辰野風紅磚白帶",
+      "position_m": { "x_east": 30, "y_north": 510 },
+      "facing_direction": "South (正對表町通／今館前路)",
+      "approx_height_m": 18.0,
+      "materials": {
+        "primary_wall": { "type": "紅磚砌體", "hex": "#963E30", "roughness": 0.82 },
+        "horizontal_bands": { "type": "白色洗石子水平飾帶與拱心石", "hex": "#E2DDD2", "roughness": 0.72 },
+        "roof": { "type": "深灰石板瓦馬薩式屋頂與避雷針尖塔", "hex": "#343A40", "roughness": 0.65 }
+      },
+      "critical_fix_constraints": "【強制修正】須對照詳細歷史照片修正錯誤顏色與粗糙材質；站前廣場保留圓環綠地配置。"
+    },
+    {
+      "id": "taipei_rear_station_wooden_district",
+      "name_1938": "臺北後驛木造站務與商住建築群",
+      "name_modern": "今臺北後車站（鄭州路、華陰街周邊）",
+      "completion_year": 1910,
+      "architectural_style": "大型日式木構造站舍、倉儲與街屋聚落",
+      "position_m": { "x_east": 50, "y_north": 665 },
+      "facing_direction": "South (面鐵道股道)",
+      "approx_height_m": 9.5,
+      "materials": {
+        "primary_wall": { "type": "深褐色雨淋板（下見板）與木造桁架", "hex": "#5C4332", "roughness": 0.85 },
+        "roof": { "type": "燻黑日本瓦（黑瓦）大坡度切妻屋頂", "hex": "#2F3134", "roughness": 0.78 }
+      },
+      "critical_fix_constraints": "【補完漏做項目】體量龐大，須依據留存之彩色老照片精細還原木構色澤與屋頂尺度，不可省略。"
+    },
+    {
+      "id": "osaka_shosen_taipei",
+      "name_1938": "大阪商船株式會社臺北支店",
+      "name_modern": "國家攝影文化中心臺北館（忠孝西路一段與懷寧街口）",
+      "completion_year": 1937,
+      "architectural_style": "現代主義流線轉角融合興亞式塔樓屋頂",
+      "position_m": { "x_east": -81, "y_north": 377 },
+      "facing_direction": "North-East (弧形轉角)",
+      "approx_height_m": 21.0,
+      "materials": {
+        "primary_wall": { "type": "淺米黃／土黃色溝面磚", "hex": "#BFA684", "roughness": 0.68 },
+        "base_trim": { "type": "深色洗石子基座", "hex": "#5E5A54", "roughness": 0.75 },
+        "tower_roof": { "type": "興亞式深綠／深灰瓦頂塔樓", "hex": "#3C4642", "roughness": 0.65 }
+      },
+      "critical_fix_constraints": "現存修復狀態極佳，須忠實還原弧形立面、水平窗帶與頂部塔樓。"
+    },
+    {
+      "id": "taipei_fire_station_watchtower",
+      "name_1938": "臺北消防組詰所（本町消防詰所）暨警鐘望樓",
+      "name_modern": "臺北市政府消防局城中分隊（忠孝西路一段與重慶南路一段東南角）",
+      "completion_year": 1917,
+      "architectural_style": "磚造廳舍搭配高聳鋼構／木構消防瞭望塔（火見櫓）",
+      "position_m": { "x_east": -171, "y_north": 399 },
+      "facing_direction": "North-West (斜對臺北驛)",
+      "approx_height_m": 36.0,
+      "materials": {
+        "station_wall": { "type": "紅磚與淺灰洗石子立面", "hex": "#924234", "roughness": 0.8 },
+        "watchtower": { "type": "約120尺（36公尺）高聳望樓結構與警鐘亭", "hex": "#4A4E52", "roughness": 0.7 }
+      },
+      "critical_fix_constraints": "【補完關鍵垂直地標】位於重慶南路（本町通）北端入口，望樓高度達 36 公尺，為城內天際線重要識別點，必須明確建構。"
+    },
+    {
+      "id": "taipei_post_office",
+      "name_1938": "臺北郵便局",
+      "name_modern": "臺北郵局（忠孝西路與博愛路口）",
+      "completion_year": 1930,
+      "architectural_style": "折衷主義過渡至現代主義",
+      "position_m": { "x_east": -333, "y_north": 454 },
+      "facing_direction": "North-West (面對北門)",
+      "approx_height_m": 20.0,
+      "materials": {
+        "primary_wall": { "type": "北投窯業淺褐色十三溝面磚", "hex": "#A89378", "roughness": 0.72 },
+        "arcade_trim": { "type": "洗石子圓拱門廊與古典柱頭", "hex": "#C9C2B6", "roughness": 0.75 }
+      },
+      "critical_fix_constraints": "建築本體現存，須呈現溝面磚防空保護色質感與入口拱廊層次。"
+    },
+    {
+      "id": "north_gate_chengen",
+      "name_1938": "臺北北門（承恩門）",
+      "name_modern": "國定古蹟臺北府城北門",
+      "completion_year": 1884,
+      "architectural_style": "清代閩南式封閉碉堡城門、單簷歇山式屋頂",
+      "position_m": { "x_east": -383, "y_north": 532 },
+      "facing_direction": "North-South 軸線",
+      "approx_height_m": 14.5,
+      "materials": {
+        "base_wall": { "type": "唭哩岸石基座與閩南紅磚城身", "hex": "#9E4638", "roughness": 0.88 },
+        "roof": { "type": "閩南式紅瓦／灰瓦歇山屋頂與燕尾脊", "hex": "#6E3F35", "roughness": 0.8 }
+      },
+      "critical_fix_constraints": "【強制修正】現有模型過於粗糙；須精細呈現磚砌肌理、拱洞厚度、石額與屋脊曲線。"
+    },
+    {
+      "id": "mitsui_north_gate_warehouse",
+      "name_1938": "三井物產株式會社北門倉庫",
+      "name_modern": "三井倉庫歷史建築（北門東側）",
+      "completion_year": 1914,
+      "architectural_style": "紅磚三連拱廊與半圓形中央山牆",
+      "position_m": { "x_east": -313, "y_north": 543 },
+      "facing_direction": "South (面忠孝西路)",
+      "approx_height_m": 12.0,
+      "materials": {
+        "primary_wall": { "type": "紅磚拱廊立面", "hex": "#8C3D30", "roughness": 0.85 },
+        "emblem_trim": { "type": "洗石子山牆線腳與三井菱形商標", "hex": "#D4CEC2", "roughness": 0.75 }
+      },
+      "critical_fix_constraints": "緊鄰北門東側，比例與三連拱門洞須對照修復現況精確建構。"
+    },
+    {
+      "id": "railway_department",
+      "name_1938": "臺灣總督府交通局鐵道部廳舍",
+      "name_modern": "國立臺灣博物館鐵道部園區（北門西北側）",
+      "completion_year": 1920,
+      "architectural_style": "下層磚造、上層英國半木結構（Half-timbered）",
+      "position_m": { "x_east": -454, "y_north": 598 },
+      "facing_direction": "South-East (圓弧轉角面北門)",
+      "approx_height_m": 19.5,
+      "materials": {
+        "lower_wall": { "type": "紅磚與白色洗石子飾帶", "hex": "#8E3B2E", "roughness": 0.8 },
+        "upper_half_timber": { "type": "淺米色灰泥搭配深褐色外露木構架", "hex": "#DCD4C4", "roughness": 0.75 },
+        "roof": { "type": "石板瓦斜頂與圓頂尖塔", "hex": "#3A3F45", "roughness": 0.65 }
+      },
+      "critical_fix_constraints": "【強制修正位置】原模型位置錯誤！必須鎖定於北門西北側（x:-454, y:598），並還原上層半木構造細節。"
+    },
+    {
+      "id": "takaishi_gumi_futai",
+      "name_1938": "高石組事務所（撫臺街洋樓）",
+      "name_modern": "市定古蹟撫臺街洋樓（延平南路26號）",
+      "completion_year": 1910,
+      "architectural_style": "石造拱廊與法式馬薩屋頂老虎窗洋樓",
+      "position_m": { "x_east": -464, "y_north": 388 },
+      "facing_direction": "East (面延平南路)",
+      "approx_height_m": 13.0,
+      "materials": {
+        "ground_floor": { "type": "唭哩岸石砌石牆與拱廊", "hex": "#B5A892", "roughness": 0.88 },
+        "roof": { "type": "深灰色鐵皮瓦馬薩屋頂與三座老虎窗", "hex": "#42464A", "roughness": 0.65 }
+      },
+      "critical_fix_constraints": "作為 1910 年代城內石造／木構洋樓修復典範，須與博愛路周邊街屋風格連動。"
+    },
+    {
+      "id": "governor_general_office",
+      "name_1938": "臺灣總督府",
+      "name_modern": "總統府",
+      "completion_year": 1919,
+      "architectural_style": "後期文藝復興風格、中央 60 公尺高塔",
+      "position_m": { "x_east": -303, "y_north": -310 },
+      "facing_direction": "East (正面對凱達格蘭大道)",
+      "approx_height_m": 60.0,
+      "materials": {
+        "primary_wall": { "type": "紅磚面磚與白色洗石子水平飾帶", "hex": "#9B3F31", "roughness": 0.78 },
+        "trim_columns": { "type": "灰白色花崗岩／洗石子拱廊與山牆", "hex": "#DFDAD0", "roughness": 0.7 },
+        "roof": { "type": "深灰銅瓦／石板瓦", "hex": "#3B4046", "roughness": 0.65 }
+      },
+      "critical_fix_constraints": "【強制修正精度】原模型過度粗糙；必須細化中央塔樓收分比例、連續拱窗深度與角樓衛塔立面。"
+    },
+    {
+      "id": "governor_general_residence",
+      "name_1938": "臺灣總督官邸",
+      "name_modern": "臺北賓館（含完整前後庭園）",
+      "completion_year": 1913,
+      "architectural_style": "法式第二帝國／巴洛克風格、馬薩屋頂",
+      "position_m": { "x_east": 121, "y_north": -310 },
+      "facing_direction": "South (面凱達格蘭大道)",
+      "approx_height_m": 18.0,
+      "materials": {
+        "primary_wall": { "type": "淺米白／鵝黃色灰泥與古典柱列", "hex": "#E3D9C6", "roughness": 0.72 },
+        "roof": { "type": "深色天然石板瓦與巴洛克老虎窗", "hex": "#353A40", "roughness": 0.6 },
+        "garden": { "type": "前庭西式幾何花壇噴泉；後院日式迴游式庭園、心字池與假山", "hex": "#4B6842", "roughness": 0.9 }
+      },
+      "critical_fix_constraints": "必須連同完整圍牆、前庭西式花壇與後院日式庭園水池一併精細建模。"
+    },
+    {
+      "id": "taipei_hospital",
+      "name_1938": "臺北帝國大學附屬醫院（原臺北醫院）",
+      "name_modern": "臺大醫院舊館（西址）",
+      "completion_year": 1916,
+      "architectural_style": "熱帶殖民地風格、長條形紅磚拱廊與洗石子主樓",
+      "position_m": { "x_east": 303, "y_north": -244 },
+      "facing_direction": "West (面公園路／新公園東側)",
+      "approx_height_m": 17.0,
+      "materials": {
+        "primary_wall": { "type": "紅磚與白色水平飾帶、深邃涼廊", "hex": "#964032", "roughness": 0.8 },
+        "trim": { "type": "白色洗石子柱列與拱圈", "hex": "#DDD8CE", "roughness": 0.72 }
+      },
+      "critical_fix_constraints": "建築本體現存，須細緻製作長條形連拱光影與中庭配置。"
+    },
+    {
+      "id": "taipei_prefecture_hall",
+      "name_1938": "臺北州廳",
+      "name_modern": "監察院（忠孝東路與中山南路口）",
+      "completion_year": 1915,
+      "architectural_style": "後期文藝復興／巴洛克風格、高聳圓頂",
+      "position_m": { "x_east": 504, "y_north": 155 },
+      "facing_direction": "South-West (轉角主入口)",
+      "approx_height_m": 26.0,
+      "materials": {
+        "primary_wall": { "type": "紅磚與白色洗石子水平飾帶（辰野式）", "hex": "#8F3C2F", "roughness": 0.78 },
+        "dome_roof": { "type": "氧化銅綠圓頂與巴洛克勳章山牆", "hex": "#4A665C", "roughness": 0.58 }
+      },
+      "critical_fix_constraints": "【強制修正貼皮】原模型貼圖不符史實，須嚴格呈現紅磚與白帶交錯立面及圓頂銅瓦細節。"
+    },
+    {
+      "id": "taipei_new_park",
+      "name_1938": "臺北新公園",
+      "name_modern": "二二八和平公園",
+      "completion_year": 1908,
+      "architectural_style": "近代都市公園（熱帶植栽、音樂台、水池、銅像基座）",
+      "position_m": { "x_east": 0, "y_north": -166 },
+      "facing_direction": "All-around (博物館正南側)",
+      "approx_height_m": 12.0,
+      "materials": {
+        "foliage": { "type": "亞熱帶喬木、榕樹、大王椰子", "hex": "#3B5933", "roughness": 0.9 },
+        "paths": { "type": "碎石步道與水池石砌護岸", "hex": "#B8B0A0", "roughness": 0.85 }
+      },
+      "critical_fix_constraints": "須依歷史照片配置園內音樂台、蓮花池、涼亭與林蔭層次。"
+    }
+  ],
+  "urban_zones_and_infrastructure": {
+    "1910s_townhouse_corridors": {
+      "reference_source": "1910年代《臺北城內市區改正街道改建圖》與 2026 現存修復老屋",
+      "streets": [
+        { "name_1938": "本町通", "name_modern": "重慶南路一段", "axis_x_m": -190, "y_range_m": [-250, 380] },
+        { "name_1938": "榮町通", "name_modern": "衡陽路", "axis_y_m": -65, "x_range_m": [-550, -50] },
+        { "name_1938": "京町通", "name_modern": "博愛路", "axis_x_m": -370, "y_range_m": [-250, 420] },
+        { "name_1938": "表町通", "name_modern": "館前路", "axis_x_m": -20, "y_range_m": [50, 450] }
+      ],
+      "architectural_rules": "統一尺度之二至三層樓牌樓厝（洗石子與紅磚立面、巴洛克／折衷式女兒牆山頭、連續亭仔腳騎樓），商業招牌採 1930 年代日文漢字與假名直式／橫式看板。"
+    },
+    "surface_railway_tracks": {
+      "location_y_range_m": [535, 620],
+      "orientation": "East-West 貫穿，於北門北側略向西南彎折往萬華，淡水線向北分歧",
+      "spec": "必須依據鐵路地下化前地面股道圖配置多條平行軌道（縱貫線、淡水線月台股道、轉轍器與道岔），嚴禁簡化為單軌。"
+    },
+    "japanese_official_dormitories": {
+      "grades": ["高等官舍（獨棟、大庭園、寄棟屋頂）", "判任官舍（雙拼或四連棟、切妻屋頂）"],
+      "materials": {
+        "foundation": "抬高紅磚基座與鑄鐵通氣孔",
+        "wall": "深褐色下見板（雨淋板）與白色灰泥牆",
+        "roof": "燻黑日本文化瓦、鬼瓦與軒先木構",
+        "enclosure": "低矮木柵或紅磚圍牆搭配綠籬"
+      }
+    },
+    "street_trees_config": {
+      "san_sen_doro_boulevards": {
+        "corridors": ["北三線道（忠孝西路）", "東三線道（中山南路）", "南三線道（愛國西路）", "西三線道（中華路）"],
+        "species": ["大王椰子 (Roystonea regia)", "樟樹 (Cinnamomum camphora)", "茄苳 (Bischofia javanica)", "鳳凰木 (Delonix regia)"],
+        "spacing_m": 12.0,
+        "layout": "三線道中央分隔島與人行道雙排對稱種植，嚴禁隨機散置通用樹種。"
+      }
+    }
+  },
+  "bus_network_and_traffic": {
+    "agency": "臺北市營自動車（臺北市營巴士）",
+    "vehicle_spec": {
+      "era_model": "1930年代前置引擎圓鼻木骨鋼板巴士（如 Ford / Chevrolet / Toyota 底盤改裝車體）",
+      "speed_kmh_urban": 22,
+      "routing_rule": "嚴格沿路網 Spline 節點行駛、依路口轉向並於停靠站減速停車 10-15 秒，禁止隨機漫遊。"
+    },
+    "core_routes_through_chengnei": [
+      {
+        "route_no": "10",
+        "name": "循環線",
+        "simulation_headway_sec": 360,
+        "waypoints_sequence": [
+          { "stop": "西門市場", "approx_pos_m": { "x_east": -680, "y_north": -65 } },
+          { "stop": "榮町（衡陽路）", "approx_pos_m": { "x_east": -350, "y_north": -65 } },
+          { "stop": "本町（重慶南路）", "approx_pos_m": { "x_east": -190, "y_north": 180 } },
+          { "stop": "臺北驛（車站前）", "approx_pos_m": { "x_east": 30, "y_north": 460 } },
+          { "stop": "市役所／州廳周邊", "approx_pos_m": { "x_east": 504, "y_north": 155 } },
+          { "stop": "東門市場方向（離場節點）", "approx_pos_m": { "x_east": 850, "y_north": -250 } }
+        ]
+      },
+      {
+        "route_no": "1",
+        "name": "中央線",
+        "simulation_headway_sec": 420,
+        "waypoints_sequence": [
+          { "stop": "佐久間町／南門方向（入場）", "approx_pos_m": { "x_east": -190, "y_north": -600 } },
+          { "stop": "榮町一", "approx_pos_m": { "x_east": -220, "y_north": -65 } },
+          { "stop": "本町通北行", "approx_pos_m": { "x_east": -190, "y_north": 350 } },
+          { "stop": "臺北驛", "approx_pos_m": { "x_east": 30, "y_north": 460 } },
+          { "stop": "建成町方向（離場）", "approx_pos_m": { "x_east": 200, "y_north": 750 } }
+        ]
+      },
+      {
+        "route_no": "2",
+        "name": "城西線",
+        "simulation_headway_sec": 480,
+        "waypoints_sequence": [
+          { "stop": "太平町方向（入場）", "approx_pos_m": { "x_east": -450, "y_north": 800 } },
+          { "stop": "北門", "approx_pos_m": { "x_east": -383, "y_north": 500 } },
+          { "stop": "京町通南行", "approx_pos_m": { "x_east": -370, "y_north": 150 } },
+          { "stop": "榮町二", "approx_pos_m": { "x_east": -370, "y_north": -65 } },
+          { "stop": "西門市場（離場）", "approx_pos_m": { "x_east": -680, "y_north": -65 } }
+        ]
+      },
+      {
+        "route_no": "3",
+        "name": "城東線（イ／ロ線共線段）",
+        "simulation_headway_sec": 480,
+        "waypoints_sequence": [
+          { "stop": "西門市場（入場）", "approx_pos_m": { "x_east": -680, "y_north": -65 } },
+          { "stop": "榮町東行", "approx_pos_m": { "x_east": -200, "y_north": -65 } },
+          { "stop": "博物館前（襄陽路）", "approx_pos_m": { "x_east": 0, "y_north": 40 } },
+          { "stop": "大學病院（臺北醫院）", "approx_pos_m": { "x_east": 220, "y_north": -244 } },
+          { "stop": "東門大通（離場）", "approx_pos_m": { "x_east": 750, "y_north": -244 } }
+        ]
+      },
+      {
+        "route_no": "4",
+        "name": "圓山線（イ／ロ線共線段）",
+        "simulation_headway_sec": 450,
+        "waypoints_sequence": [
+          { "stop": "御成町方向（入場）", "approx_pos_m": { "x_east": 450, "y_north": 750 } },
+          { "stop": "臺北驛", "approx_pos_m": { "x_east": 30, "y_north": 460 } },
+          { "stop": "表町／本町南行", "approx_pos_m": { "x_east": -190, "y_north": 180 } },
+          { "stop": "榮町二", "approx_pos_m": { "x_east": -350, "y_north": -65 } },
+          { "stop": "南門方向（離場）", "approx_pos_m": { "x_east": -190, "y_north": -600 } }
+        ]
+      },
+      {
+        "route_no": "8",
+        "name": "松山線",
+        "simulation_headway_sec": 600,
+        "waypoints_sequence": [
+          { "stop": "西門市場（入場）", "approx_pos_m": { "x_east": -680, "y_north": -65 } },
+          { "stop": "南署／京町", "approx_pos_m": { "x_east": -370, "y_north": 150 } },
+          { "stop": "北門", "approx_pos_m": { "x_east": -383, "y_north": 500 } },
+          { "stop": "臺北驛", "approx_pos_m": { "x_east": 30, "y_north": 460 } },
+          { "stop": "中崙／松山方向（離場）", "approx_pos_m": { "x_east": 800, "y_north": 460 } }
+        ]
+      }
+    ],
+    "street_life_density_ratio": {
+      "pedestrians": {
+        "density_zone_high": ["榮町通", "本町通", "臺北驛前廣場"],
+        "attire_mix": { "japanese_kimono_yukata": 0.25, "western_suits_dresses_student_uniforms": 0.45, "taiwanese_traditional_shirt": 0.30 }
+      },
+      "vehicles_mix_ratio": {
+        "bicycles": 0.50,
+        "rickshaws_jinrikisha": 0.25,
+        "municipal_buses": 0.10,
+        "1930s_sedans_and_trucks": 0.15
+      }
+    }
+  }
+}

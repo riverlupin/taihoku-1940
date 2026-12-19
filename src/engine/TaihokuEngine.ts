@@ -1,0 +1,743 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createMaterialLibrary, type MaterialLibrary } from './materials';
+import {
+  createDedicatedArchiveTextures,
+  type DedicatedArchiveTextures,
+} from './photoTextureStitcher';
+import { buildUrbanBase } from './urbanBase';
+import { buildCoreLandmarks } from './landmarksCore';
+import { buildOuterLandmarksAndUrbanFabric } from './landmarksOuter';
+import { buildTrafficSystem } from './trafficSystem';
+import { LandmarkRegistry } from './landmarkRegistry';
+import {
+  CAMERA_BOOKMARKS,
+  DISTRICT_LABELS,
+  LANDMARKS,
+  computeHermiteEase,
+  getEraConfig,
+} from './spatialData';
+import type {
+  EngineStats,
+  EraId,
+  LandmarkRecord,
+  LightingMode,
+  OverlayState,
+  PhotoPortal,
+  ProjectedLabel,
+} from './types';
+
+function probeSoftwareWebGL(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return true;
+  }
+}
+
+interface FlightState {
+  active: boolean;
+  curve: THREE.CatmullRomCurve3;
+  startTarget: THREE.Vector3;
+  endTarget: THREE.Vector3;
+  startFov: number;
+  endFov: number;
+  startTimeMs: number;
+  durationMs: number;
+}
+
+export interface EngineCallbacks {
+  onSelectLandmark: (landmark: LandmarkRecord | null) => void;
+  onPortalDragRelease: () => void;
+  onLabelsUpdate: (labels: ProjectedLabel[]) => void;
+  onStatsReady: (stats: EngineStats) => void;
+}
+
+export class TaihokuEngine {
+  private container: HTMLElement;
+  private callbacks: EngineCallbacks;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private controls: OrbitControls;
+  private isSoftwareGl: boolean;
+
+  private mats: MaterialLibrary;
+  private archTex: DedicatedArchiveTextures;
+  private sunLight: THREE.DirectionalLight;
+  private hemiLight: THREE.HemisphereLight;
+  private fillLight: THREE.DirectionalLight;
+  private nightAccentLights: THREE.PointLight[] = [];
+
+  private urbanBase: ReturnType<typeof buildUrbanBase>;
+  private coreLandmarks: ReturnType<typeof buildCoreLandmarks>;
+  private outerLandmarks: ReturnType<typeof buildOuterLandmarksAndUrbanFabric>;
+  private traffic: ReturnType<typeof buildTrafficSystem>;
+  private landmarkRegistry: LandmarkRegistry;
+  private interactables: THREE.Object3D[] = [];
+  private landmarkMap = new Map<string, LandmarkRecord>(LANDMARKS.map((l) => [l.id, l]));
+
+  private currentEra: EraId = '1940';
+  private currentLighting: LightingMode = 'day';
+  private skyDomeMat: THREE.ShaderMaterial;
+  private overlays: OverlayState = {
+    showCho1940: true,
+    showModernRoads: false,
+    showLodRings: false,
+  };
+  private portalLocked = false;
+  private isDisposed = false;
+  private frameId = 0;
+  private lastTime = 0;
+  private elapsedTotal = 0;
+  private labelThrottleAccum = 0;
+  private cullingThrottleAccum = 0;
+  private cancelWorker: (() => void) | null = null;
+
+  private flight: FlightState | null = null;
+  private raycaster = new THREE.Raycaster();
+  private pointerDownPos = { x: 0, y: 0 };
+  private isPointerDown = false;
+
+  // Scratch vectors (zero GC allocations inside render loop)
+  private readonly _ndc = new THREE.Vector2();
+  private readonly _proj = new THREE.Vector3();
+  private readonly _posTmp = new THREE.Vector3();
+  private readonly _targetTmp = new THREE.Vector3();
+  private readonly _skyDay = new THREE.Color('#CFDCE5');
+  private readonly _skyDusk = new THREE.Color('#C49573');
+  private readonly _skyNight = new THREE.Color('#0B111E');
+
+  constructor(container: HTMLElement, callbacks: EngineCallbacks) {
+    this.container = container;
+    this.callbacks = callbacks;
+    this.isSoftwareGl = probeSoftwareWebGL();
+
+    // 1. Renderer setup (ACESFilmicToneMapping + SRGBColorSpace + software WebGL guard)
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+    );
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+
+    const canvas = this.renderer.domElement;
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.setAttribute('data-testid', 'taihoku-webgl-canvas');
+    container.appendChild(canvas);
+
+    // 2. Scene, Studio RoomEnvironment PMREM, Atmospheric Sky Dome & Fog
+    this.scene = new THREE.Scene();
+    this.scene.background = this._skyDay.clone();
+    this.scene.fog = new THREE.FogExp2('#DCE3E8', 0.00042);
+
+    // Physical Zenith-to-Horizon Atmospheric Sky Dome (eliminates flat uniform sky backdrop)
+    this.skyDomeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTopColor: { value: new THREE.Color('#7ca3c7') },
+        uHorizonColor: { value: new THREE.Color('#d8e2e8') },
+        uGroundColor: { value: new THREE.Color('#9ea59d') },
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uGroundColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          vec3 col = h >= 0.0
+            ? mix(uHorizonColor, uTopColor, pow(clamp(h, 0.0, 1.0), 0.55))
+            : mix(uHorizonColor, uGroundColor, clamp(-h * 4.0, 0.0, 1.0));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(3300, 24, 16), this.skyDomeMat);
+    skyDome.renderOrder = -1;
+    skyDome.matrixAutoUpdate = false;
+    skyDome.updateMatrix();
+    this.scene.add(skyDome);
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.26;
+    pmrem.dispose();
+
+    // 3. Camera & OrbitControls
+    const aspect = (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight);
+    this.camera = new THREE.PerspectiveCamera(45, aspect, 1.5, 4200);
+    const initialBm = CAMERA_BOOKMARKS[0];
+    this.camera.position.set(...initialBm.position);
+
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.target.set(...initialBm.target);
+    this.controls.enableDamping = !this.isSoftwareGl;
+    this.controls.dampingFactor = 0.06;
+    this.controls.maxPolarAngle = Math.PI * 0.485;
+    this.controls.minDistance = 24;
+    this.controls.maxDistance = 1480;
+    this.controls.update();
+
+    // Cancel scripted camera flight immediately when user begins manual orbit
+    this.controls.addEventListener('start', () => {
+      if (this.flight) this.flight.active = false;
+    });
+
+    // 4. Physical Three-Point + Taipei Basin Atmospheric Lighting
+    this.hemiLight = new THREE.HemisphereLight('#dce7f2', '#6a6156', 0.72);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight('#FFF2DC', 2.25);
+    this.sunLight.position.set(-340, 390, 290);
+    if (!this.isSoftwareGl) {
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(2048, 2048);
+      this.sunLight.shadow.radius = 2.6;
+      this.sunLight.shadow.camera.left = -680;
+      this.sunLight.shadow.camera.right = 680;
+      this.sunLight.shadow.camera.top = 680;
+      this.sunLight.shadow.camera.bottom = -680;
+      this.sunLight.shadow.camera.near = 60;
+      this.sunLight.shadow.camera.far = 1650;
+      this.sunLight.shadow.bias = -0.0004;
+      this.sunLight.shadow.normalBias = 0.035;
+    }
+    this.scene.add(this.sunLight);
+
+    this.fillLight = new THREE.DirectionalLight('#b9cde0', 0.55);
+    this.fillLight.position.set(360, 180, -260);
+    this.scene.add(this.fillLight);
+
+    // 4 unshadowed warm night accent pools (calibrated to Station Plaza, Omotemachi, Sakaemachi, Prefectural Roundabout)
+    const nightPools: Array<[number, number, number]> = [
+      [-188, 28, 56],
+      [-200, 26, 220],
+      [-460, 28, 610],
+      [235.4, 32, 221.0],
+    ];
+    for (const [nx, ny, nz] of nightPools) {
+      const pl = new THREE.PointLight('#ffbe6b', 0, 340, 1.4);
+      pl.position.set(nx, ny, nz);
+      this.scene.add(pl);
+      this.nightAccentLights.push(pl);
+    }
+
+    // 5. Materials + Dedicated Photo-Stitched Archive Textures + Modular 3D World Builders
+    this.mats = createMaterialLibrary();
+    this.archTex = createDedicatedArchiveTextures();
+    this.urbanBase = buildUrbanBase(this.mats);
+    this.coreLandmarks = buildCoreLandmarks(this.mats, this.archTex);
+    this.outerLandmarks = buildOuterLandmarksAndUrbanFabric(this.mats, this.archTex);
+    this.traffic = buildTrafficSystem(this.mats);
+    this.landmarkRegistry = new LandmarkRegistry(LANDMARKS);
+    this.landmarkRegistry.indexSceneGraph(this.coreLandmarks.group);
+    this.landmarkRegistry.indexSceneGraph(this.outerLandmarks.group);
+
+    this.scene.add(
+      this.urbanBase.group,
+      this.coreLandmarks.group,
+      this.outerLandmarks.group,
+      this.traffic.group
+    );
+    this.interactables = [
+      ...this.coreLandmarks.interactables,
+      ...this.outerLandmarks.interactables,
+    ];
+
+    // Enable crisp architectural shadows across all visible landmark & streetscape meshes on hardware GPUs
+    if (!this.isSoftwareGl) {
+      const enableShadows = (root: THREE.Object3D) => {
+        root.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.visible && !obj.userData?.landmarkId) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+      };
+      enableShadows(this.coreLandmarks.group);
+      enableShadows(this.outerLandmarks.group);
+    }
+
+    // Pre-warm shaders on hardware GPUs (skip on software WebGL per skill guideline)
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    // Boot Zero-Copy Web Worker PBR Texture Synthesizer asynchronously
+    this.cancelWorker = this.mats.bootWorkerTextures(this.renderer, this.isSoftwareGl, () => {
+      if (this.isDisposed) return;
+      this.applyEra(this.currentEra);
+      this.callbacks.onStatsReady({
+        isSoftwareGl: this.isSoftwareGl,
+        workerReady: true,
+        landmarkCount: LANDMARKS.length,
+      });
+    });
+
+    this.callbacks.onStatsReady({
+      isSoftwareGl: this.isSoftwareGl,
+      workerReady: false,
+      landmarkCount: LANDMARKS.length,
+    });
+
+    // Bind events
+    window.addEventListener('resize', this.handleResize);
+    canvas.addEventListener('pointerdown', this.handlePointerDown);
+    canvas.addEventListener('pointermove', this.handlePointerMove);
+    canvas.addEventListener('pointerup', this.handlePointerUp);
+    canvas.addEventListener('webglcontextlost', this.handleContextLost);
+
+    // Apply 1940–41 baseline era default & start paced render loop
+    this.applyEra('1940');
+    this.applyLighting('day');
+    this.lastTime = performance.now();
+    this.scheduleNextFrame();
+
+    // Expose non-visual deterministic hook for automated verification
+    (window as unknown as Record<string, unknown>).__taihokuEngine = this;
+  }
+
+  public setEra(era: EraId) {
+    this.currentEra = era;
+    this.applyEra(era);
+  }
+
+  private applyEra(era: EraId) {
+    const cfg = getEraConfig(era);
+    this.coreLandmarks.station3rdGen.visible = !cfg.useSecondGenStation;
+    this.coreLandmarks.station2ndGen.visible = cfg.useSecondGenStation;
+    this.coreLandmarks.cityHallScaffold.visible = !cfg.cityHallCompleted;
+    this.mats.applyWartimeTint(cfg.wartimeDefenseTint);
+
+    // Toggle May 31, 1945 Great Taipei Air Raid Aftermath (1945 大空襲慘況!)
+    const isPostRaid = cfg.postAirRaidDamage;
+    this.outerLandmarks.airRaid1945Group.visible = isPostRaid;
+    this.coreLandmarks.railwayHotel.visible = !isPostRaid;
+    for (const ref of this.outerLandmarks.airRaidDestroyedRefs) {
+      ref.visible = !isPostRaid;
+    }
+
+    this.applyLighting(this.currentLighting);
+  }
+
+  public setLighting(mode: LightingMode) {
+    this.currentLighting = mode;
+    this.applyLighting(mode);
+  }
+
+  private applyLighting(mode: LightingMode) {
+    const isPostRaid = getEraConfig(this.currentEra).postAirRaidDamage;
+    if (mode === 'day') {
+      if (isPostRaid) {
+        // Post-air-raid smoky ash sky & warm dusty haze (1945 大空襲慘況日景!)
+        this.scene.background = new THREE.Color('#7B746B');
+        this.scene.fog = new THREE.FogExp2('#6E675F', 0.00062);
+        this.skyDomeMat.uniforms.uTopColor.value.set('#4D4A47');
+        this.skyDomeMat.uniforms.uHorizonColor.value.set('#8E7E6C');
+        this.skyDomeMat.uniforms.uGroundColor.value.set('#4B433C');
+        this.scene.environmentIntensity = 0.16;
+        this.sunLight.color.set('#E2B488');
+        this.sunLight.intensity = 1.65;
+        this.sunLight.position.set(-420, 220, 250);
+        this.hemiLight.color.set('#968B7E');
+        this.hemiLight.groundColor.set('#362F2A');
+        this.hemiLight.intensity = 0.38;
+        this.fillLight.color.set('#80766B');
+        this.fillLight.intensity = 0.25;
+        this.renderer.toneMappingExposure = 0.92;
+      } else {
+        this.scene.background = this._skyDay.clone();
+        this.scene.fog = new THREE.FogExp2('#CFDCE5', 0.00036);
+        this.skyDomeMat.uniforms.uTopColor.value.set('#6f9bc4');
+        this.skyDomeMat.uniforms.uHorizonColor.value.set('#d8e2e8');
+        this.skyDomeMat.uniforms.uGroundColor.value.set('#8f948c');
+        this.scene.environmentIntensity = 0.28;
+        this.sunLight.color.set('#FFF0D4');
+        this.sunLight.intensity = 2.25;
+        this.sunLight.position.set(-420, 260, 250);
+        this.hemiLight.color.set('#c9dbee');
+        this.hemiLight.groundColor.set('#534b42');
+        this.hemiLight.intensity = 0.44;
+        this.fillLight.color.set('#9fb8d4');
+        this.fillLight.intensity = 0.34;
+        this.renderer.toneMappingExposure = 0.96;
+      }
+    } else if (mode === 'dusk') {
+      this.scene.background = this._skyDusk.clone();
+      this.scene.fog = new THREE.FogExp2(isPostRaid ? '#6C4B3B' : '#C49573', isPostRaid ? 0.00066 : 0.00048);
+      this.skyDomeMat.uniforms.uTopColor.value.set(isPostRaid ? '#352C2D' : '#4c5c7a');
+      this.skyDomeMat.uniforms.uHorizonColor.value.set(isPostRaid ? '#A65B3A' : '#df9f6c');
+      this.skyDomeMat.uniforms.uGroundColor.value.set('#4d3930');
+      this.scene.environmentIntensity = 0.16;
+      this.sunLight.color.set('#FFA65E');
+      this.sunLight.intensity = isPostRaid ? 1.85 : 2.35;
+      this.sunLight.position.set(-560, 115, 190);
+      this.hemiLight.color.set('#d29a7c');
+      this.hemiLight.groundColor.set('#372d28');
+      this.hemiLight.intensity = 0.36;
+      this.fillLight.color.set('#7584a8');
+      this.fillLight.intensity = 0.24;
+      this.renderer.toneMappingExposure = 0.96;
+    } else {
+      this.scene.background = this._skyNight.clone();
+      this.scene.fog = new THREE.FogExp2('#0B111E', 0.00056);
+      this.skyDomeMat.uniforms.uTopColor.value.set('#070b14');
+      this.skyDomeMat.uniforms.uHorizonColor.value.set('#162138');
+      this.skyDomeMat.uniforms.uGroundColor.value.set('#0a0d14');
+      this.scene.environmentIntensity = 0.05;
+      this.sunLight.color.set('#6b8fc2');
+      this.sunLight.intensity = 0.24;
+      this.sunLight.position.set(220, 320, -180);
+      this.hemiLight.color.set('#1e2d48');
+      this.hemiLight.groundColor.set('#0b0e14');
+      this.hemiLight.intensity = 0.16;
+      this.fillLight.color.set('#3b527a');
+      this.fillLight.intensity = 0.08;
+      this.renderer.toneMappingExposure = 1.04;
+    }
+    this.updateNightLights();
+  }
+
+  private updateNightLights() {
+    const nightFactor = this.currentLighting === 'night' ? 1.0 : this.currentLighting === 'dusk' ? 0.45 : 0.0;
+    const blackout = getEraConfig(this.currentEra).wartimeDefenseTint;
+    this.mats.setNightIllumination(nightFactor, blackout);
+    this.traffic.setNightHeadlights(nightFactor);
+    const dim = 1 - blackout * 0.65;
+    for (const pl of this.nightAccentLights) {
+      pl.intensity = nightFactor * 720 * dim;
+    }
+  }
+
+  public setOverlays(next: OverlayState) {
+    this.overlays = next;
+    this.urbanBase.lodRingsGroup.visible = next.showLodRings;
+    this.emitProjectedLabels();
+  }
+
+  public flyToBookmark(bookmarkId: string) {
+    const bm = CAMERA_BOOKMARKS.find((b) => b.id === bookmarkId);
+    if (!bm) return;
+    this.portalLocked = false;
+    this.startCurvedFlight(
+      new THREE.Vector3(...bm.position),
+      new THREE.Vector3(...bm.target),
+      45,
+      1.35
+    );
+  }
+
+  public flyToLandmark(landmarkId: string) {
+    const lm = this.landmarkMap.get(landmarkId);
+    if (!lm) return;
+    this.portalLocked = false;
+    const destPos = new THREE.Vector3(
+      lm.x + lm.cameraOffset[0],
+      lm.cameraOffset[1],
+      lm.z + lm.cameraOffset[2]
+    );
+    const destTarget = new THREE.Vector3(lm.x, lm.lookAtHeight, lm.z);
+    this.startCurvedFlight(destPos, destTarget, 45, 1.25);
+  }
+
+  public alignToPhotoPortal(portal: PhotoPortal) {
+    this.portalLocked = true;
+    this.startCurvedFlight(
+      new THREE.Vector3(...portal.cameraPos),
+      new THREE.Vector3(...portal.cameraTarget),
+      portal.fov,
+      1.15
+    );
+  }
+
+  public releasePhotoPortal() {
+    this.portalLocked = false;
+    if (this.camera.fov !== 45) {
+      this.camera.fov = 45;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** CatmullRomCurve3 3D arc choreography with Hermite C1 velocity continuity */
+  private startCurvedFlight(
+    endPos: THREE.Vector3,
+    endTarget: THREE.Vector3,
+    endFov: number,
+    durationSec: number
+  ) {
+    const startPos = this.camera.position.clone();
+    const mid = startPos.clone().lerp(endPos, 0.5);
+    const dist = startPos.distanceTo(endPos);
+    // Gentle elevated spiral arc so camera sweeps cleanly above rooftops
+    mid.y = Math.max(mid.y, Math.max(startPos.y, endPos.y) + Math.min(85, dist * 0.14));
+
+    const curve = new THREE.CatmullRomCurve3([startPos, mid, endPos]);
+    this.flight = {
+      active: true,
+      curve,
+      startTarget: this.controls.target.clone(),
+      endTarget: endTarget.clone(),
+      startFov: this.camera.fov,
+      endFov,
+      startTimeMs: performance.now(),
+      durationMs: (this.isSoftwareGl ? Math.min(0.24, durationSec) : durationSec) * 1000,
+    };
+  }
+
+  private handleResize = () => {
+    if (this.isDisposed) return;
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.emitProjectedLabels();
+  };
+
+  private handleContextLost = (e: Event) => {
+    e.preventDefault();
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+  };
+
+  private handlePointerDown = (e: PointerEvent) => {
+    this.isPointerDown = true;
+    this.pointerDownPos.x = e.clientX;
+    this.pointerDownPos.y = e.clientY;
+  };
+
+  private handlePointerMove = (e: PointerEvent) => {
+    if (!this.isPointerDown || !this.portalLocked) return;
+    // Eiffel Tower 3D optical rig pattern: >6px drag smoothly releases photo portal into free 3D orbit
+    const moved = Math.hypot(
+      e.clientX - this.pointerDownPos.x,
+      e.clientY - this.pointerDownPos.y
+    );
+    if (moved > 6) {
+      this.portalLocked = false;
+      this.callbacks.onPortalDragRelease();
+    }
+  };
+
+  private handlePointerUp = (e: PointerEvent) => {
+    if (!this.isPointerDown) return;
+    this.isPointerDown = false;
+    const moved = Math.hypot(
+      e.clientX - this.pointerDownPos.x,
+      e.clientY - this.pointerDownPos.y
+    );
+    if (moved > 6) return; // Dragged camera, not a landmark click
+
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this._ndc.set(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(this._ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.interactables, false);
+    if (hits.length > 0) {
+      const lmId = hits[0].object.userData?.landmarkId as string | undefined;
+      if (lmId) {
+        const rec = this.landmarkMap.get(lmId) || null;
+        this.callbacks.onSelectLandmark(rec);
+      }
+    }
+  };
+
+  private emitProjectedLabels() {
+    if (!this.overlays.showCho1940 && !this.overlays.showModernRoads) {
+      this.callbacks.onLabelsUpdate([]);
+      return;
+    }
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    const out: ProjectedLabel[] = [];
+
+    for (const d of DISTRICT_LABELS) {
+      this._proj.set(d.x, 20, d.z).project(this.camera);
+      const visible =
+        this._proj.z >= -1 &&
+        this._proj.z <= 1 &&
+        this._proj.x >= -0.92 &&
+        this._proj.x <= 0.92 &&
+        this._proj.y >= -0.82 &&
+        this._proj.y <= 0.85;
+      if (!visible) continue;
+      const sx = (this._proj.x * 0.5 + 0.5) * w;
+      const sy = (-this._proj.y * 0.5 + 0.5) * h;
+
+      const text = this.overlays.showCho1940 ? d.cho1940 : d.modernRoad;
+      const subtext =
+        this.overlays.showCho1940 && this.overlays.showModernRoads
+          ? d.modernRoad
+          : this.overlays.showCho1940
+            ? d.romaji
+            : '';
+
+      out.push({
+        id: d.id,
+        text,
+        subtext,
+        x: Math.round(sx),
+        y: Math.round(sy),
+        visible: true,
+        kind: 'district',
+      });
+    }
+    this.callbacks.onLabelsUpdate(out);
+  }
+
+  private afterDraw(cb: () => void) {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (typeof gl.fenceSync === 'function') {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (this.isDisposed) {
+          if (sync) gl.deleteSync(sync);
+          return;
+        }
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          this.frameId = window.setTimeout(poll, 8);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          this.frameId = window.setTimeout(cb, 85);
+        }
+      };
+      this.frameId = window.setTimeout(poll, 8);
+    } else {
+      this.frameId = window.setTimeout(cb, 90);
+    }
+  }
+
+  private scheduleNextFrame() {
+    if (this.isDisposed) return;
+    if (this.isSoftwareGl) {
+      this.afterDraw(this.tick);
+    } else {
+      this.frameId = requestAnimationFrame(this.tick);
+    }
+  }
+
+  private tick = () => {
+    if (this.isDisposed) return;
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0.001, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+    this.elapsedTotal += dt;
+
+    // 1. Advance curved optical camera flight using real wall-clock time (consistent on GPU & Software WebGL)
+    if (this.flight && this.flight.active) {
+      const rawT = Math.min(
+        1,
+        Math.max(0, (now - this.flight.startTimeMs) / Math.max(1, this.flight.durationMs))
+      );
+      const eased = computeHermiteEase(rawT);
+      this.flight.curve.getPoint(eased, this._posTmp);
+      this.camera.position.copy(this._posTmp);
+      this._targetTmp.lerpVectors(this.flight.startTarget, this.flight.endTarget, eased);
+      this.controls.target.copy(this._targetTmp);
+
+      const nextFov = THREE.MathUtils.lerp(this.flight.startFov, this.flight.endFov, eased);
+      if (Math.abs(nextFov - this.camera.fov) > 0.05) {
+        this.camera.fov = nextFov;
+        this.camera.updateProjectionMatrix();
+      }
+      if (rawT >= 1) {
+        this.flight.active = false;
+      }
+    }
+
+    // 2. Gentle Roundhouse Turntable rotation, 1940s Left-Hand Traffic & 1945 Air Raid Smoke Plumes
+    this.coreLandmarks.roundhouseTurntable.rotation.y = Math.sin(this.elapsedTotal * 0.14) * 0.55;
+    this.traffic.update(dt, this.elapsedTotal);
+
+    if (this.outerLandmarks.airRaid1945Group.visible) {
+      for (const sp of this.outerLandmarks.airRaidSmokePlumes) {
+        const t = (this.elapsedTotal * 0.12 + sp.phase) % 1;
+        sp.mesh.position.set(
+          sp.basePos.x + t * 18.0 + Math.sin(this.elapsedTotal * 0.8 + sp.phase * 12) * 2.2,
+          sp.basePos.y + t * sp.maxRise,
+          sp.basePos.z - t * 10.0
+        );
+        const sc = 0.65 + t * 2.3;
+        sp.mesh.scale.set(sc * 1.1, sc * 0.85, sc * 1.1);
+      }
+    }
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+
+    // 3. Throttled DOM projection for 1940 町名 / Modern road labels (<= 8 Hz)
+    this.labelThrottleAccum += dt;
+    if (this.labelThrottleAccum >= 0.14) {
+      this.labelThrottleAccum = 0;
+      this.emitProjectedLabels();
+    }
+
+    // 4. Scalable 1 Hz distance-tiered fine-detail culling for 30–50+ landmarks
+    this.cullingThrottleAccum += dt;
+    if (this.cullingThrottleAccum >= 1.0) {
+      this.cullingThrottleAccum = 0;
+      this.landmarkRegistry.updateDistanceCulling(this.camera.position);
+    }
+
+    this.scheduleNextFrame();
+  };
+
+  public dispose() {
+    this.isDisposed = true;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+    this.cancelWorker?.();
+
+    window.removeEventListener('resize', this.handleResize);
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    canvas.removeEventListener('pointermove', this.handlePointerMove);
+    canvas.removeEventListener('pointerup', this.handlePointerUp);
+    canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+
+    this.controls.dispose();
+    this.urbanBase.dispose();
+    this.coreLandmarks.dispose();
+    this.outerLandmarks.dispose();
+    this.traffic.dispose();
+    this.skyDomeMat.dispose();
+    this.archTex.dispose();
+    this.mats.dispose();
+    this.renderer.dispose();
+
+    if (canvas.parentElement === this.container) {
+      this.container.removeChild(canvas);
+    }
+  }
+}
