@@ -99,7 +99,14 @@ cat >"$JOB_FILE" <<EOF
 }
 EOF
 colab upload -s "$SESSION" "$REPO_ROOT/scripts/blender_tier_s_builder.py" /content/blender_tier_s_builder.py
+colab upload -s "$SESSION" "$REPO_ROOT/scripts/fetch_polyhaven_pbr.py" /content/fetch_polyhaven_pbr.py
 colab upload -s "$SESSION" "$JOB_FILE" /content/colab_job.json
+if [[ -d "$REPO_ROOT/assets_3d/ornaments" ]]; then
+  colab exec -s "$SESSION" "mkdir -p /content/ornaments"
+  for orn in "$REPO_ROOT/assets_3d/ornaments"/*.glb; do
+    [[ -f "$orn" ]] && colab upload -s "$SESSION" "$orn" "/content/ornaments/$(basename "$orn")"
+  done
+fi
 
 echo "=== [4/6] 在 Colab GPU 上執行 Blender 4.2 LTS 精雕與 Cycles AgX 烘焙 ==="
 colab exec -s "$SESSION" -f "$REPO_ROOT/scripts/colab_remote_driver.py"
@@ -109,7 +116,7 @@ ARCHIVE_LOCAL="$OUT_DIR/tier_s_outputs.tar.gz"
 colab download -s "$SESSION" /content/tier_s_outputs.tar.gz "$ARCHIVE_LOCAL"
 tar -xzf "$ARCHIVE_LOCAL" -C "$OUT_DIR"
 
-echo "=== [6/6] 同步並最佳化網頁版 GLB 至 public/models/tier_s/ ==="
+echo "=== [6/6] 同步並最佳化網頁版 GLB 至 public/models/tier_s/ 與 manifest.json ==="
 find "$OUT_DIR/tier_s_out" -type f \( -name "*_baked.glb" -o -name "*_raw.glb" \) | sort | while read -r glb; do
   base="$(basename "$glb")"
   key="${base%_baked.glb}"
@@ -120,14 +127,32 @@ find "$OUT_DIR/tier_s_out" -type f \( -name "*_baked.glb" -o -name "*_raw.glb" \
     continue
   fi
   if [[ "$SKIP_COMPRESS" == "0" && -x "$(command -v npx || true)" ]]; then
-    echo "正在壓縮 $base -> public/models/tier_s/${key}.glb ..."
-    if ! npx --yes @gltf-transform/cli optimize "$glb" "$target" --texture-compress webp --compress meshopt 2>/dev/null; then
+    echo "正在最佳化 $base -> public/models/tier_s/${key}.glb ..."
+    if ! npx --yes @gltf-transform/cli optimize "$glb" "$target" --texture-compress webp --compress false 2>/dev/null; then
       cp -f "$glb" "$target"
     fi
   else
     cp -f "$glb" "$target"
   fi
-  echo "  ✔ 已就緒：$target ($(du -h "$target" | cut -f1))"
+  python3 - "$REPO_ROOT/public/models/tier_s/manifest.json" "$key" <<'PY'
+import json, sys
+from pathlib import Path
+mf_path, slug = Path(sys.argv[1]), sys.argv[2]
+slug_to_id = {
+    "osaka_shosen": "Osaka_Shosen_Taipei",
+    "prefectural_hall": "Taihoku_Prefectural_Hall",
+    "governor_general": "Governor_General_Office_Tower",
+}
+lid = slug_to_id.get(slug)
+if not lid:
+    sys.exit(0)
+data = json.loads(mf_path.read_text(encoding="utf-8")) if mf_path.exists() else {"version": 1, "models": []}
+models = [m for m in data.get("models", []) if m.get("slug") != slug]
+models.append({"landmarkId": lid, "slug": slug, "file": f"{slug}.glb", "enabled": True})
+data["models"] = models
+mf_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+PY
+  echo "  ✔ 已就緒並註冊於 manifest.json：$target ($(du -h "$target" | cut -f1))"
 done
 
 echo ""

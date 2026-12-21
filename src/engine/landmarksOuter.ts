@@ -292,16 +292,6 @@ export function buildOuterLandmarksAndUrbanFabric(
   const govOffice = buildGovernorGeneralOfficeDetailed(mats, archTex, track, trackMat);
   registerLandmark('Governor_General_Office_Tower', govOffice, 136, 68, 134);
 
-  // 26. 1940 Taipei Mayor's Residence (臺北市尹官舍)
-  const mayorRes = new THREE.Group();
-  addBox(mayorRes, 52, 0.25, 50, 0, 0.12, 0, mats.parkGrass);
-  addBox(mayorRes, 24, 4.2, 16, 0, 2.1, 0, hinokiWallSet);
-  const mrRoof = new THREE.Mesh(track(createGabledRoofGeo(17.6, 3.2, 25.6)), mats.photo.kawaraRoof);
-  mrRoof.rotation.y = Math.PI / 2;
-  mrRoof.position.set(0, 4.2, 0);
-  mayorRes.add(mrRoof);
-  registerLandmark('Taihoku_Mayor_Residence_1940', mayorRes, 52, 10, 50);
-
   // =========================================================================
   // SUPPLEMENTAL HERITAGE DISTRICTS, CAMPUSES, FLANKING BUILDINGS & 1945 AFTERMATH
   // =========================================================================

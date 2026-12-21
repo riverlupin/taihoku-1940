@@ -94,6 +94,12 @@ def main():
 
     ensure_blender()
 
+    pbr_fetcher = "/content/fetch_polyhaven_pbr.py"
+    pbr_dir = "/content/assets_pbr/polyhaven"
+    if os.path.isfile(pbr_fetcher):
+        print("[COLAB] Fetching Poly Haven 2K CC0 PBR textures...", flush=True)
+        run_cmd([sys.executable, pbr_fetcher, "--res", "2k", "--out-dir", pbr_dir], check=False)
+
     if os.path.isdir(WORK_OUT):
         shutil.rmtree(WORK_OUT)
     os.makedirs(WORK_OUT, exist_ok=True)
@@ -109,6 +115,8 @@ def main():
         "--samples", str(job.get("samples", 48)),
         "--render-w", str(job.get("render_w", 1280)),
         "--render-h", str(job.get("render_h", 720)),
+        "--pbr-dir", pbr_dir,
+        "--ornaments-dir", "/content/ornaments",
         "--out-dir", WORK_OUT,
     ]
     print(f"[COLAB] Starting Tier S job: {json.dumps(job, ensure_ascii=False)}", flush=True)

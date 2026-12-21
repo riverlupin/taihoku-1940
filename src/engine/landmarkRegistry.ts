@@ -1,7 +1,31 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { resolveAssetUrl } from './assetUrl';
 import { LANDMARKS } from './spatialData';
 import type { EraId, LandmarkRecord, LodTier } from './types';
+
+export interface TierSManifestEntry {
+  landmarkId: string;
+  slug: string;
+  file: string;
+  enabled?: boolean;
+  offset?: [number, number, number];
+  rotationY?: number;
+  scale?: number;
+  version?: string;
+}
+
+export interface TierSManifest {
+  version: number;
+  models: TierSManifestEntry[];
+}
+
+export interface GlbOverrideOptions {
+  enableShadows?: boolean;
+  offset?: [number, number, number];
+  rotationY?: number;
+  scale?: number;
+}
 
 /**
  * Scalable 2.0 Landmark Module Registry (支援 30–50+ 棟高精度地標擴充架構!).
@@ -27,6 +51,7 @@ export class LandmarkRegistry {
   private specs = new Map<string, LandmarkModuleSpec>();
   private sceneObjects = new Map<string, THREE.Object3D>();
   private glbCache = new Map<string, THREE.Group>();
+  private loadedGlbIds = new Set<string>();
   private loader = new GLTFLoader();
 
   constructor(records: LandmarkRecord[] = LANDMARKS) {
@@ -79,11 +104,62 @@ export class LandmarkRegistry {
     return this.specs.size;
   }
 
+  public getLoadedGlbIds(): string[] {
+    return [...this.loadedGlbIds];
+  }
+
   /**
-   * Optional runtime hook for future Blender-exported `.glb` landmark overrides.
-   * Swaps the procedural child group in-place without disturbing raycasting proxies or camera portals.
+   * Loads all enabled Tier S Blender-exported `.glb` overrides listed in
+   * `public/models/tier_s/manifest.json`. Silently preserves procedural
+   * fallbacks for any unlisted or unreachable models (zero 404 console spam).
    */
-  public async loadGlbOverride(id: string, glbUrl: string): Promise<THREE.Group | null> {
+  public async loadTierSOverrides(options: { enableShadows?: boolean } = {}): Promise<string[]> {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+      return [];
+    }
+    const manifestUrl = resolveAssetUrl('models/tier_s/manifest.json');
+    let manifest: TierSManifest;
+    try {
+      const resp = await fetch(manifestUrl, { cache: 'no-cache' });
+      if (!resp.ok) return [];
+      manifest = (await resp.json()) as TierSManifest;
+    } catch {
+      return [];
+    }
+
+    const entries = Array.isArray(manifest?.models) ? manifest.models : [];
+    const loaded: string[] = [];
+    for (const entry of entries) {
+      if (entry.enabled === false) continue;
+      if (!entry.landmarkId || !entry.file) continue;
+      const glbUrl = resolveAssetUrl(`models/tier_s/${entry.file.replace(/^\/+/, '')}`);
+      try {
+        const group = await this.loadGlbOverride(entry.landmarkId, glbUrl, {
+          enableShadows: options.enableShadows ?? true,
+          offset: entry.offset,
+          rotationY: entry.rotationY,
+          scale: entry.scale,
+        });
+        if (group) {
+          loaded.push(entry.landmarkId);
+        }
+      } catch (err) {
+        console.warn(`[LandmarkRegistry] Tier S GLB fallback to procedural for ${entry.landmarkId}:`, err);
+      }
+    }
+    return loaded;
+  }
+
+  /**
+   * Runtime hook for Blender-exported `.glb` landmark overrides.
+   * Swaps the procedural child meshes in-place without disturbing raycasting proxies,
+   * world XYZ coordinates, oblique street rotation, or camera portals.
+   */
+  public async loadGlbOverride(
+    id: string,
+    glbUrl: string,
+    options: GlbOverrideOptions = {}
+  ): Promise<THREE.Group | null> {
     const spec = this.specs.get(id);
     const target = this.sceneObjects.get(id);
     if (!spec || !target) return null;
@@ -97,15 +173,38 @@ export class LandmarkRegistry {
 
     const clone = model.clone(true);
     clone.name = `${id}_GLB_Override`;
+    if (options.offset) {
+      clone.position.set(options.offset[0], options.offset[1], options.offset[2]);
+    }
+    if (typeof options.rotationY === 'number') {
+      clone.rotation.y = options.rotationY;
+    }
+    if (typeof options.scale === 'number' && options.scale !== 1) {
+      clone.scale.setScalar(options.scale);
+    }
+
+    const castShadows = options.enableShadows ?? true;
     clone.traverse((ch) => {
       if ((ch as THREE.Mesh).isMesh) {
-        ch.castShadow = true;
-        ch.receiveShadow = true;
+        const mesh = ch as THREE.Mesh;
+        mesh.castShadow = castShadows;
+        mesh.receiveShadow = castShadows;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (m && 'envMapIntensity' in m) {
+            (m as THREE.MeshStandardMaterial).envMapIntensity = 1.0;
+          }
+        }
       }
     });
 
     // Preserve invisible raycast proxy (mesh with visible === false material)
+    // and remove any prior GLB override if reloading.
     for (const child of [...target.children]) {
+      if (child.name === `${id}_GLB_Override`) {
+        target.remove(child);
+        continue;
+      }
       const isProxy =
         (child as THREE.Mesh).isMesh &&
         !Array.isArray((child as THREE.Mesh).material) &&
@@ -113,6 +212,7 @@ export class LandmarkRegistry {
       if (!isProxy) child.visible = false;
     }
     target.add(clone);
+    this.loadedGlbIds.add(id);
     this.specs.set(id, { ...spec, sourceKind: 'glb', glbUrl });
     return clone;
   }

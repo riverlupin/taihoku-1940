@@ -20,8 +20,8 @@ import {
   worldToJson,
 } from './chengnei1938Bridge';
 
-test('contains all 37 historical landmarks with accurate LOD classification & road clearances', () => {
-  assert.equal(LANDMARKS.length, 37);
+test('contains all 36 historical landmarks with accurate LOD classification & road clearances', () => {
+  assert.equal(LANDMARKS.length, 36);
 
   const lod0 = LANDMARKS.filter((l) => l.lod === 'LOD0');
   const lod1 = LANDMARKS.filter((l) => l.lod === 'LOD1');
@@ -29,7 +29,7 @@ test('contains all 37 historical landmarks with accurate LOD classification & ro
 
   assert.equal(lod0.length, 13);
   assert.equal(lod1.length, 19);
-  assert.equal(lod2.length, 5);
+  assert.equal(lod2.length, 4);
   assert.ok(PHOTO_PORTALS.length >= 24);
   const kabayama = LANDMARKS.find((l) => l.id === 'Kabayama_Freight_Yard');
   assert.ok(kabayama && kabayama.z < 150);
@@ -235,7 +235,7 @@ test('XYZ Calibration Lock: canonical road tiers separate Y elevations, clear Pr
   assert.ok(recheck.distBeforeSnap < 0.1, `Snapped bus point still off-road by ${recheck.distBeforeSnap}m`);
 });
 
-test('v2.0 Upgrade: 5 modular shophouse archetypes, tightened secondary sidewalks, and 37-entry LandmarkRegistry', async () => {
+test('v2.0 Upgrade: 5 modular shophouse archetypes, tightened secondary sidewalks, and 36-entry LandmarkRegistry', async () => {
   const { SHOPHOUSE_ARCHETYPES } = await import('./shophouseModular20');
   const { getRoadById } = await import('./roadNetwork');
   const { LandmarkRegistry } = await import('./landmarkRegistry');
@@ -256,9 +256,9 @@ test('v2.0 Upgrade: 5 modular shophouse archetypes, tightened secondary sidewalk
   assert.equal(getRoadById('north_sansendo').sidewalkExtra, 3.2);
   assert.equal(getRoadById('ketagalan').sidewalkExtra, 3.2);
 
-  // Registry indexes all 37 historical landmarks cleanly
+  // Registry indexes all 36 historical landmarks cleanly
   const reg = new LandmarkRegistry(LANDMARKS);
-  assert.equal(reg.getCount(), 37);
+  assert.equal(reg.getCount(), 36);
   assert.equal(reg.getSpec('Taiwan_Railway_Hotel')?.eraVisibility.includes('1945'), false);
   assert.equal(reg.getSpec('Osaka_Shosen_Taipei')?.sourceKind, 'procedural');
 

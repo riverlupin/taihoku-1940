@@ -375,8 +375,15 @@ export class TaihokuEngine {
     this.lastTime = performance.now();
     this.scheduleNextFrame();
 
+    // Load any completed Blender/Cycles Tier S `.glb` landmark overrides asynchronously
+    void this.landmarkRegistry.loadTierSOverrides({ enableShadows: !this.isSoftwareGl });
+
     // Expose non-visual deterministic hook for automated verification
     (window as unknown as Record<string, unknown>).__taihokuEngine = this;
+  }
+
+  public getLoadedTierSModels(): string[] {
+    return this.landmarkRegistry.getLoadedGlbIds();
   }
 
   public setEra(era: EraId) {
