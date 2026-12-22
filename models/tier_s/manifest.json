@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "landmarkId": "Railway_Dept_HQ",
+      "slug": "railway_dept",
+      "file": "railway_dept.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0.722566,
+      "scale": 0.78,
+      "version": "v5.0-r10-roof-arcade-fixed"
+    },
+    {
+      "landmarkId": "Osaka_Shosen_Taipei",
+      "slug": "osaka_shosen",
+      "file": "osaka_shosen.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 0.80,
+      "version": "v5.0-r9-tower-aligned"
+    },
+    {
+      "landmarkId": "Taihoku_City_Hall_1940",
+      "slug": "executive_yuan",
+      "file": "executive_yuan.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 0.90,
+      "version": "v5.0-r9-defense-olive"
+    },
+    {
+      "landmarkId": "Taihoku_Station_3rdGen",
+      "targetChildName": "Taihoku_Station_3rdGen_1940",
+      "slug": "station_3rdgen",
+      "file": "station_3rdgen.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 0.97,
+      "version": "v5.0-r9-1941-original"
+    },
+    {
+      "landmarkId": "Taihoku_Station_3rdGen",
+      "targetChildName": "Taihoku_Station_2ndGen_1938",
+      "slug": "station_2ndgen",
+      "file": "station_2ndgen.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 1.0,
+      "version": "v5.0-r8-1939-meiji-hipped"
+    },
+    {
+      "landmarkId": "Taihoku_Roundhouse",
+      "slug": "roundhouse_1940",
+      "file": "roundhouse_1940.glb",
+      "enabled": true,
+      "offset": [0, 0.25, 0],
+      "rotationY": 3.141593,
+      "scale": 1.0,
+      "version": "v5.0-r9-19stall-steam"
+    }
+  ]
+}
