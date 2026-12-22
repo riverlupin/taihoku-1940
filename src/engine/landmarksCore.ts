@@ -197,6 +197,7 @@ export function buildCoreLandmarks(
   // 1B. SECOND-GENERATION TAIPEI STATION (1901–1939 Red-Brick Mansard + Dormers — Phase 2.1!)
   // =========================================================================
   const station2ndGen = buildStation2ndGen1938(mats, archTex, track);
+  station2ndGen.name = 'Taihoku_Station_2ndGen_1938';
   station2ndGen.visible = false;
   stationRoot.add(station2ndGen);
 
@@ -241,98 +242,230 @@ export function buildCoreLandmarks(
   registerLandmark('Taihoku_Station_3rdGen', stationRoot, 110, 19, 44);
 
   // =========================================================================
-  // 2. TAIPEI ROUNDHOUSE (REPOSITIONED SOUTH OF TRACKS AT (192, 14), OPENING WNW/NNW!)
+  // 2. TAIPEI ROUNDHOUSE (1940 臺北機關庫扇形車庫 — 19 STALLS, 38 CHIMNEYS, 20.8m PIT!)
   // =========================================================================
   const roundhouse = new THREE.Group();
-  const pitRadius = 15.5;
-  const pitRimGeo = track(new THREE.RingGeometry(pitRadius - 0.8, pitRadius + 1.5, 36));
+  const pitRadius = 10.4; // Verified 1940 20.4–21.0 m pit for 20.0 m girder turntable bridge
+  const pitRimGeo = track(new THREE.RingGeometry(pitRadius - 0.65, pitRadius + 1.3, 44));
   pitRimGeo.rotateX(-Math.PI / 2);
   const pitRim = new THREE.Mesh(pitRimGeo, mats.sidewalkStone);
-  pitRim.position.y = 0.25;
+  pitRim.position.y = 0.24;
   roundhouse.add(pitRim);
 
   const pitFloor = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(pitRadius - 0.4, pitRadius - 0.4, 0.16, 32)),
+    track(new THREE.CylinderGeometry(pitRadius - 0.35, pitRadius - 0.35, 0.16, 36)),
     mats.pbr.asphalt1940
   );
   pitFloor.position.y = 0.08;
   roundhouse.add(pitFloor);
 
-  // Rotating Turntable Bridge + Green Operator Cabin
+  // Circular steel pit ring rail + central pivot drum
+  const pitRingRailGeo = track(new THREE.TorusGeometry(pitRadius - 1.0, 0.12, 6, 44));
+  pitRingRailGeo.rotateX(Math.PI / 2);
+  const pitRingRail = new THREE.Mesh(pitRingRailGeo, mats.railSteel);
+  pitRingRail.position.y = 0.22;
+  roundhouse.add(pitRingRail);
+  const pitPivot = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(1.55, 1.85, 0.42, 16)),
+    mats.pbr.arcadeConcrete
+  );
+  pitPivot.position.y = 0.26;
+  roundhouse.add(pitPivot);
+
+  // Compact helper to build a detailed 1940 Japanese-era black steam locomotive (C55 / D51)
+  const buildRoundhouseSteamLoco = (isD51 = false): THREE.Group => {
+    const loco = new THREE.Group();
+    const boiler = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.78, 0.78, 8.2, 12)),
+      mats.darkIron
+    );
+    boiler.rotation.z = Math.PI / 2;
+    boiler.position.set(1.6, 2.35, 0);
+    loco.add(boiler);
+    // Front smokebox + brass headlamp + smokestack + steam dome
+    const stack = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.24, 0.22, 1.05, 8)),
+      mats.darkIron
+    );
+    stack.position.set(4.75, 3.35, 0);
+    loco.add(stack);
+    const dome = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.38, 0.44, isD51 ? 0.85 : 0.72, 10)),
+      mats.darkIron
+    );
+    dome.position.set(isD51 ? 2.4 : 2.1, 3.3, 0);
+    loco.add(dome);
+    if (isD51) {
+      addBox(loco, 2.8, 0.65, 0.82, 3.1, 3.25, 0, mats.darkIron); // D51 slug casing
+    }
+    const headlamp = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.2, 0.2, 0.34, 8)),
+      mats.pbr.ochreTile13
+    );
+    headlamp.rotation.z = Math.PI / 2;
+    headlamp.position.set(5.82, 3.18, 0);
+    loco.add(headlamp);
+    // Rectangular smoke deflectors (除煙板) with white trim
+    for (const sz of [-1.12, 1.12]) {
+      addBox(loco, 2.1, 1.55, 0.08, 4.45, 2.38, sz, mats.darkIron);
+      addBox(loco, 2.16, 0.08, 0.1, 4.45, 3.16, sz, mats.pbr.whiteStoneBand);
+    }
+    // Chassis + pilot cowcatcher + enclosed steel cab + coal tender
+    addBox(loco, 10.6, 0.55, 2.2, 0.6, 1.25, 0, mats.darkIron);
+    addBox(loco, 0.9, 0.72, 2.25, 6.05, 0.82, 0, mats.darkIron);
+    addBox(loco, 2.65, 2.45, 2.55, -3.45, 2.52, 0, mats.darkIron);
+    addBox(loco, 2.85, 0.28, 2.7, -3.45, 3.82, 0, mats.darkIron);
+    addBox(loco, 5.2, 1.95, 2.4, -7.55, 2.0, 0, mats.darkIron);
+    // Driving wheels (1.75 m C55 / 1.40 m D51) + steel side rods
+    const wheelR = isD51 ? 0.68 : 0.84;
+    const wheelGeo = track(new THREE.CylinderGeometry(wheelR, wheelR, 0.14, 14));
+    wheelGeo.rotateX(Math.PI / 2);
+    const wheelXs = isD51 ? [-0.4, 1.15, 2.7, 4.2] : [0.0, 1.85, 3.7];
+    for (const wx of wheelXs) {
+      for (const wz of [-0.62, 0.62]) {
+        const w = new THREE.Mesh(wheelGeo, mats.railSteel);
+        w.position.set(wx, wheelR + 0.18, wz);
+        loco.add(w);
+      }
+    }
+    for (const wz of [-0.72, 0.72]) {
+      addBox(loco, 4.2, 0.14, 0.08, 1.85, wheelR + 0.18, wz, mats.pbr.tatsunoBrick);
+    }
+    return loco;
+  };
+
+  // Rotating 20.0 m Steel Plate-Girder Turntable Bridge + Dark-Green Operator Cabin + Hero C551
   const roundhouseTurntable = new THREE.Group();
-  roundhouseTurntable.position.y = 0.46;
-  addBox(roundhouseTurntable, pitRadius * 1.92, 0.65, 2.8, 0, 0.2, 0, mats.darkIron);
-  addBox(roundhouseTurntable, pitRadius * 1.9, 0.9, 0.22, 0, 0.75, 1.45, mats.railSteel);
-  addBox(roundhouseTurntable, pitRadius * 1.9, 0.9, 0.22, 0, 0.75, -1.45, mats.railSteel);
-  addBox(roundhouseTurntable, 3.5, 2.9, 2.5, -pitRadius * 0.78, 1.95, 1.8, mats.pbr.busGreen);
-  addBox(roundhouseTurntable, 3.9, 0.45, 2.9, -pitRadius * 0.78, 3.5, 1.8, mats.photo.kawaraRoof);
+  roundhouseTurntable.position.y = 0.42;
+  addBox(roundhouseTurntable, pitRadius * 1.92, 0.58, 2.5, 0, 0.16, 0, mats.darkIron);
+  addBox(roundhouseTurntable, pitRadius * 1.9, 0.86, 0.2, 0, 0.68, 1.34, mats.railSteel);
+  addBox(roundhouseTurntable, pitRadius * 1.9, 0.86, 0.2, 0, 0.68, -1.34, mats.railSteel);
+  // Twin 1067 mm rails on bridge deck
+  addBox(roundhouseTurntable, pitRadius * 1.92, 0.14, 0.12, 0, 0.52, -0.54, mats.railSteel);
+  addBox(roundhouseTurntable, pitRadius * 1.92, 0.14, 0.12, 0, 0.52, 0.54, mats.railSteel);
+  // Dark-green timber Operator Cabin (操作室) with white-framed windows & pitched roof
+  addBox(roundhouseTurntable, 3.1, 2.6, 2.2, -pitRadius * 0.74, 1.75, 1.75, mats.pbr.busGreen);
+  addBox(roundhouseTurntable, 2.7, 0.85, 2.28, -pitRadius * 0.74, 2.15, 1.75, mats.windowWarmNight);
+  addBox(roundhouseTurntable, 3.5, 0.42, 2.6, -pitRadius * 0.74, 3.18, 1.75, mats.photo.kawaraRoof);
+  // Hero C551 Steam Locomotive turning on the 20.0 m turntable bridge!
+  const heroTurntableLoco = buildRoundhouseSteamLoco(false);
+  heroTurntableLoco.position.set(1.2, 0.36, 0);
+  roundhouseTurntable.add(heroTurntableLoco);
   roundhouse.add(roundhouseTurntable);
 
-  // 13 Radial Locomotive Bays wrapping around SE/S/SW arc (+Z), OPEN WNW/NNW toward the twin lead tracks!
-  // Verified against map_1945_taihoku.jpg & roundhouse_model.jpg!
-  const bayCount = 13;
-  const startAngle = Math.PI * 0.02;
-  const endAngle = Math.PI * 0.90;
-  const innerR = 26.0;
-  const bayDepth = 23.0;
-  const outerR = innerR + bayDepth;
-  const smokeGeo = track(new THREE.CylinderGeometry(0.5, 0.64, 4.6, 10));
-  const smokeCapGeo = track(new THREE.ConeGeometry(0.96, 0.65, 10));
-  const railSpurGeo = track(new THREE.BoxGeometry(bayDepth + 12, 0.16, 0.14));
+  // 19 Radial Locomotive Stalls wrapping 190° around SE/S/SW arc (+Z), OPEN WNW/NNW toward twin lead tracks!
+  // Verified against 1930 aerial (02_slot1_aerial_1930_roundhouse_tight.jpg) & 1945 USAAF map:
+  //   Stalls 0..2 (West, Stalls 1–3): Taller 9.2 m flat-roofed concrete lifting bay (R_inner = 20.5 m)
+  //   Stalls 3..14 (Center, Stalls 4–15): 12 curved reinforced-concrete clerestory bays (R_inner = 23.0 m)
+  //   Stalls 15..18 (East, Stalls 16–19): 4 wide gabled workshop bays (R_outer = 49.0 m, ridge = 8.6 m)
+  const bayCount = 19;
+  const startAngle = -Math.PI * 0.03; // East end (Stall 19)
+  const endAngle = Math.PI * 1.03;    // West end (Stall 1) => 190.8 deg arc (~10.0 deg / stall)
+  const smokeShaftGeo = track(new THREE.CylinderGeometry(0.36, 0.46, 2.9, 10));
+  const smokeCapGeo = track(new THREE.ConeGeometry(0.78, 0.55, 10));
+  const sleeperSpurGeo = track(new THREE.BoxGeometry(0.28, 0.12, 2.1));
 
   for (let i = 0; i < bayCount; i++) {
+    // i = 0..3 => East Gabled Hall (Stalls 19..16); i = 4..15 => Curved Clerestory; i = 16..18 => West Lifting Bay (Stalls 3..1)
+    const isEastGable = i <= 3;
+    const isWestLift = i >= 16;
     const a = startAngle + ((i + 0.5) / bayCount) * (endAngle - startAngle);
     const bayGroup = new THREE.Group();
-    bayGroup.rotation.y = -a; // Maps local +X to (cos a, 0, sin a) => sin(a) > 0 => SOUTH arc!
+    bayGroup.rotation.y = -a; // Local +X maps to (cos a, 0, sin a) => sin(a) > 0 => SOUTH arc!
 
-    const midR = (innerR + outerR) / 2;
-    // Stepped clerestory bay roof with kawara tile texture
-    addBox(bayGroup, bayDepth, 0.75, 7.6, midR, 7.6, 0, mats.photo.kawaraRoof);
-    addBox(bayGroup, bayDepth * 0.55, 1.35, 6.2, midR - 1.5, 8.5, 0, mats.pbr.washedTerrazzo);
-    addBox(bayGroup, 0.35, 1.5, 6.2, innerR + 0.3, 6.4, 0, mats.windowWarmNight);
-    // Outer masonry back wall (photo-textured brick/concrete)
-    addBox(bayGroup, 1.1, 7.8, 8.9, outerR, 3.9, 0, mats.photo.stationFacade);
-    // Partition brick piers
-    addBox(bayGroup, 1.5, 7.4, 0.75, innerR + 0.75, 3.7, -3.75, mats.pbr.tatsunoBrick);
+    const innerR = isWestLift ? 20.5 : 23.0;
+    const outerR = isEastGable ? 49.0 : 46.0;
+    const bayDepth = outerR - innerR;
+    const midR = (innerR + outerR) * 0.5;
+    const eaveH = isWestLift ? 9.2 : isEastGable ? 6.4 : 6.0;
+    const innerSpan = Math.max(4.1, innerR * ((endAngle - startAngle) / bayCount) + 0.35);
+    const outerSpan = Math.max(7.6, outerR * ((endAngle - startAngle) / bayCount) + 0.45);
 
-    // Tall metallic smoke-jack exhaust stack on roof
-    const stack = new THREE.Mesh(smokeGeo, mats.pbr.arcadeConcrete);
-    stack.position.set(innerR + 7.5, 10.2, 0);
-    bayGroup.add(stack);
-    const cap = new THREE.Mesh(smokeCapGeo, mats.darkIron);
-    cap.position.set(innerR + 7.5, 12.75, 0);
-    bayGroup.add(cap);
+    // Roof & Clerestory Volume per 1940 Structural Zone
+    if (isWestLift) {
+      addBox(bayGroup, bayDepth, 0.65, outerSpan * 0.92, midR, eaveH, 0, mats.pbr.arcadeConcrete);
+      addBox(bayGroup, 0.35, 3.2, innerSpan * 0.86, innerR + 0.25, 7.1, 0, mats.windowWarmNight);
+      addBox(bayGroup, 0.45, 0.35, innerSpan, innerR + 0.2, 5.4, 0, mats.pbr.arcadeConcrete);
+    } else if (isEastGable) {
+      addBox(bayGroup, bayDepth, 0.65, outerSpan * 0.96, midR, eaveH, 0, mats.photo.kawaraRoof);
+      addBox(bayGroup, bayDepth * 0.7, 1.85, outerSpan * 0.62, midR, eaveH + 1.15, 0, mats.photo.kawaraRoof);
+      addBox(bayGroup, 0.35, 1.15, innerSpan * 0.86, innerR + 0.25, 5.55, 0, mats.windowWarmNight);
+    } else {
+      addBox(bayGroup, bayDepth, 0.55, outerSpan * 0.92, midR, eaveH, 0, mats.pbr.arcadeConcrete);
+      // Continuous stepped curved clerestory monitor (R = 29..39 m, Z = 6.0..7.8 m)
+      addBox(bayGroup, 10.5, 1.75, outerSpan * 0.78, 34.0, 6.95, 0, mats.pbr.washedTerrazzo);
+      addBox(bayGroup, 0.32, 1.1, outerSpan * 0.72, 28.7, 6.85, 0, mats.windowWarmNight);
+      addBox(bayGroup, 0.32, 1.1, innerSpan * 0.86, innerR + 0.25, 5.45, 0, mats.windowWarmNight);
+    }
 
-    // Radial twin tracks from pit into bay
-    const r1 = new THREE.Mesh(railSpurGeo, mats.railSteel);
-    r1.position.set(pitRadius + bayDepth * 0.45, 0.22, -0.54);
-    bayGroup.add(r1);
-    const r2 = new THREE.Mesh(railSpurGeo, mats.railSteel);
-    r2.position.set(pitRadius + bayDepth * 0.45, 0.22, 0.54);
-    bayGroup.add(r2);
+    // Outer reinforced-concrete arc wall + industrial multi-pane windows + portal piers
+    addBox(bayGroup, 0.95, eaveH, outerSpan, outerR, eaveH * 0.5, 0, mats.pbr.arcadeConcrete);
+    addBox(bayGroup, 1.08, eaveH * 0.52, outerSpan * 0.72, outerR, eaveH * 0.56, 0, mats.windowWarmNight);
+    addBox(bayGroup, 1.25, eaveH, 0.48, innerR + 0.6, eaveH * 0.5, -innerSpan * 0.48, mats.pbr.arcadeConcrete);
+    if (i === bayCount - 1) {
+      addBox(bayGroup, bayDepth, eaveH, 0.65, midR, eaveH * 0.5, outerSpan * 0.46, mats.pbr.arcadeConcrete);
+      addBox(bayGroup, bayDepth * 0.84, eaveH * 0.68, 0.78, midR, eaveH * 0.54, outerSpan * 0.46, mats.windowWarmNight);
+    }
+    if (i === 0) {
+      addBox(bayGroup, bayDepth, eaveH + 1.2, 0.65, midR, (eaveH + 1.2) * 0.5, -outerSpan * 0.46, mats.pbr.arcadeConcrete);
+      addBox(bayGroup, bayDepth * 0.76, eaveH * 0.48, 0.78, midR, eaveH * 0.48, -outerSpan * 0.46, mats.windowWarmNight);
+    }
+
+    // Twin mushroom-capped cylindrical chimneys per stall (19 × 2 = 38 chimneys!)
+    const roofTopY = isWestLift ? 9.55 : isEastGable ? 8.15 : 7.85;
+    for (const rStack of [27.5, 39.5]) {
+      const stack = new THREE.Mesh(smokeShaftGeo, mats.pbr.washedTerrazzo);
+      stack.position.set(rStack, roofTopY + 1.35, 0);
+      bayGroup.add(stack);
+      const cap = new THREE.Mesh(smokeCapGeo, mats.darkIron);
+      cap.position.set(rStack, roofTopY + 3.05, 0);
+      bayGroup.add(cap);
+    }
+
+    // Radial 1067 mm twin tracks + wooden sleepers from pit rim into stall
+    const trackLen = outerR - pitRadius - 1.5;
+    const railSpurGeo = track(new THREE.BoxGeometry(trackLen, 0.14, 0.12));
+    const trackMidR = pitRadius + 0.5 + trackLen * 0.5;
+    for (const gz of [-0.54, 0.54]) {
+      const rMesh = new THREE.Mesh(railSpurGeo, mats.railSteel);
+      rMesh.position.set(trackMidR, 0.22, gz);
+      bayGroup.add(rMesh);
+    }
+    for (let sr = pitRadius + 1.4; sr < innerR - 0.5; sr += 1.65) {
+      const sl = new THREE.Mesh(sleeperSpurGeo, mats.woodSleeper);
+      sl.position.set(sr, 0.14, 0);
+      bayGroup.add(sl);
+    }
+
+    // Park 4 black 1940 steam locomotives peeking nose-out of Stalls 2, 6, 11, 17 (0 diesels!)
+    if (i === 2 || i === 7 || i === 12 || i === 17) {
+      const parked = buildRoundhouseSteamLoco(i === 2 || i === 12);
+      parked.rotation.y = Math.PI; // Nose facing turntable (-local X)
+      parked.position.set(innerR + 7.5, 0.18, 0);
+      bayGroup.add(parked);
+    }
 
     roundhouse.add(bayGroup);
   }
 
-  // Iconic tall cylindrical brick Railway Water Tower (給水塔 — clearly visible in 1930 aerial photo!)
-  const waterTowerBase = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(4.2, 4.8, 12.0, 16)),
-    mats.pbr.tatsunoBrick
+  // All-concrete cylindrical Railway Water Tower (給水塔, 5.5 m dia × 16.5 m H) behind Stalls 1–2!
+  const waterTowerBody = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(2.75, 2.9, 16.5, 18)),
+    mats.pbr.arcadeConcrete
   );
-  waterTowerBase.position.set(-28, 6.0, 26);
-  roundhouse.add(waterTowerBase);
-  const waterTowerTank = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(4.8, 4.6, 5.2, 16)),
-    mats.pbr.washedTerrazzo
+  waterTowerBody.position.set(-46, 8.25, 18);
+  roundhouse.add(waterTowerBody);
+  const waterTowerCap = new THREE.Mesh(
+    track(new THREE.ConeGeometry(3.1, 1.85, 18)),
+    mats.darkIron
   );
-  waterTowerTank.position.set(-28, 14.6, 26);
-  roundhouse.add(waterTowerTank);
-  const waterTowerRoof = new THREE.Mesh(
-    track(new THREE.ConeGeometry(5.2, 2.8, 16)),
-    mats.photo.kawaraRoof
-  );
-  waterTowerRoof.position.set(-28, 18.6, 26);
-  roundhouse.add(waterTowerRoof);
+  waterTowerCap.position.set(-46, 17.4, 18);
+  roundhouse.add(waterTowerCap);
+
+  // Crew / Sand Servicing Shed + Coal Stage on front apron (verified in 1930 aerial & NTM 1/80 model)
+  addBox(roundhouse, 13.5, 3.6, 5.8, 22, 1.8, -22, mats.pbr.arcadeConcrete);
+  addBox(roundhouse, 14.2, 0.5, 6.4, 22, 3.85, -22, mats.photo.kawaraRoof);
+  addBox(roundhouse, 6.5, 1.8, 4.5, 10, 0.9, -24, mats.darkIron); // Coal stage
 
   registerLandmark('Taihoku_Roundhouse', roundhouse, 108, 20, 96);
 

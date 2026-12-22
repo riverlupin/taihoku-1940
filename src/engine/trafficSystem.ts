@@ -95,6 +95,13 @@ interface CurvedTrainMover {
   speed: number;
   phase: number;
   carSpacingT: number;
+  drivingWheels: THREE.Object3D[];
+  stopTs?: number[];        // Optional normalized curve stops (e.g., Taihoku Station & Wanhua Station)
+  dwellSec?: number;        // Station dwell duration in seconds
+  dwellTimer?: number;
+  lastStopIdx?: number;
+  shuttleMode?: boolean;    // Ping-pong shuttle (for Roundhouse lead track locomotive!)
+  shuttleDir?: number;
 }
 
 interface PedestrianAgent {
@@ -355,42 +362,167 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
     return g;
   }
 
-  // Helper: 1938 Steam Locomotive + Tender + Coaches + Rising Steam Puffs
+  // Helper: Authentic 1940 Taiwan Railway Steam Locomotive (C55 / D51) + 葡萄色2號 Passenger Coaches + Rotating Drivers
   const steamPuffs: Array<{ mesh: THREE.Mesh; baseOffset: THREE.Vector3; phase: number }> = [];
-  function createSteamTrain(coachCount: number): THREE.Group {
-    const train = new THREE.Group();
-    const boiler = new THREE.Mesh(track(new THREE.CylinderGeometry(1.02, 1.02, 7.6, 12)), mats.darkIron);
+  const straightTrainWheels: THREE.Object3D[] = [];
+  const coachMaroonMat = new THREE.MeshStandardMaterial({
+    color: 0x3d2a24, // Pre-war 葡萄色2號 (dark maroon-brown, NOT post-war TRA blue)
+    roughness: 0.52,
+    metalness: 0.14,
+  });
+  localMaterials.push(coachMaroonMat);
+  const rodCrimsonMat = new THREE.MeshStandardMaterial({
+    color: 0x8a2622, // Fluted crimson connecting rod paint
+    roughness: 0.35,
+    metalness: 0.55,
+  });
+  localMaterials.push(rodCrimsonMat);
+  const brassGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xc7a24a, // Cast brass boiler bands, number plates & class stripe
+    roughness: 0.32,
+    metalness: 0.85,
+  });
+  localMaterials.push(brassGoldMat);
+
+  const buildDetailed1940Loco = (
+    wheelBucket: THREE.Object3D[],
+    isD51 = false,
+    includeTender = true
+  ): THREE.Group => {
+    const loco = new THREE.Group();
+    // Cylindrical black boiler (facing +Z) + brass boiler bands
+    const boiler = new THREE.Mesh(track(new THREE.CylinderGeometry(0.84, 0.84, 8.2, 12)), mats.darkIron);
     boiler.rotation.x = Math.PI / 2;
-    boiler.position.set(0, 2.0, 2.6);
-    train.add(boiler);
-    const stack = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.28, 1.65, 8)), mats.darkIron);
-    stack.position.set(0, 3.25, 5.2);
-    train.add(stack);
-    const cab = new THREE.Mesh(track(new THREE.BoxGeometry(2.55, 2.9, 2.7)), mats.darkIron);
-    cab.position.set(0, 2.15, -2.0);
-    train.add(cab);
-    const tender = new THREE.Mesh(track(new THREE.BoxGeometry(2.45, 2.25, 5.2)), mats.darkIron);
-    tender.position.set(0, 1.65, -6.4);
-    train.add(tender);
-
-    for (let c = 0; c < coachCount; c++) {
-      const cz = -15.5 - c * 14.4;
-      const coach = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 2.65, 13.4)), mats.pbr.hinokiTimber);
-      coach.position.set(0, 1.95, cz);
-      train.add(coach);
-      const cRoof = new THREE.Mesh(track(new THREE.BoxGeometry(2.7, 0.36, 13.6)), mats.pbr.mansardSlate);
-      cRoof.position.set(0, 3.38, cz);
-      train.add(cRoof);
-      const cWin = new THREE.Mesh(track(new THREE.BoxGeometry(2.66, 0.85, 11.4)), mats.windowWarmNight);
-      cWin.position.set(0, 2.22, cz);
-      train.add(cWin);
+    boiler.position.set(0, 2.35, 1.4);
+    loco.add(boiler);
+    for (const bz of [-1.2, 0.8, 2.8, 4.4]) {
+      const band = new THREE.Mesh(track(new THREE.CylinderGeometry(0.87, 0.87, 0.12, 12)), brassGoldMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(0, 2.35, bz);
+      loco.add(band);
     }
+    // Smokestack + top dome (or D51 continuous slug dome) + glowing warm brass headlamp
+    const stack = new THREE.Mesh(track(new THREE.CylinderGeometry(0.25, 0.23, 1.15, 8)), mats.darkIron);
+    stack.position.set(0, 3.4, 4.65);
+    loco.add(stack);
+    const dome = new THREE.Mesh(track(new THREE.CylinderGeometry(0.42, 0.46, 0.85, 10)), mats.darkIron);
+    dome.position.set(0, 3.32, isD51 ? 2.1 : 1.7);
+    loco.add(dome);
+    if (isD51) {
+      const slug = new THREE.Mesh(track(new THREE.BoxGeometry(0.88, 0.68, 2.8)), mats.darkIron);
+      slug.position.set(0, 3.26, 2.85);
+      loco.add(slug);
+    }
+    const headlamp = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.22, 0.38, 8)), mats.windowWarmNight);
+    headlamp.rotation.x = Math.PI / 2;
+    headlamp.position.set(0, 3.24, 5.65);
+    loco.add(headlamp);
+    // Rectangular smoke deflectors (除煙板) with white edge trim
+    for (const sx of [-1.14, 1.14]) {
+      const defl = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.62, 2.2)), mats.darkIron);
+      defl.position.set(sx, 2.38, 4.35);
+      loco.add(defl);
+      const trim = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.09, 2.24)), mats.pbr.whiteStoneBand);
+      trim.position.set(sx, 3.2, 4.35);
+      loco.add(trim);
+    }
+    // Underframe + front cowcatcher + enclosed steel cab + brass number plates
+    const frame = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.56, 10.6)), mats.darkIron);
+    frame.position.set(0, 1.25, 0.4);
+    loco.add(frame);
+    const cow = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 0.72, 0.95)), mats.darkIron);
+    cow.position.set(0, 0.82, 5.95);
+    loco.add(cow);
+    const cab = new THREE.Mesh(track(new THREE.BoxGeometry(2.58, 2.52, 2.75)), mats.darkIron);
+    cab.position.set(0, 2.55, -3.55);
+    loco.add(cab);
+    const cabWin = new THREE.Mesh(track(new THREE.BoxGeometry(2.64, 0.85, 1.55)), mats.windowWarmNight);
+    cabWin.position.set(0, 2.88, -3.55);
+    loco.add(cabWin);
+    const cabRoof = new THREE.Mesh(track(new THREE.BoxGeometry(2.76, 0.28, 3.05)), mats.darkIron);
+    cabRoof.position.set(0, 3.88, -3.55);
+    loco.add(cabRoof);
+    const plate = new THREE.Mesh(track(new THREE.BoxGeometry(2.64, 0.24, 0.78)), brassGoldMat);
+    plate.position.set(0, 2.1, -3.55);
+    loco.add(plate);
 
-    for (let p = 0; p < 5; p++) {
-      const puff = new THREE.Mesh(track(new THREE.DodecahedronGeometry(0.85, 1)), steamMat);
-      puff.position.set(0, 4.1, 5.2);
-      train.add(puff);
-      steamPuffs.push({ mesh: puff, baseOffset: new THREE.Vector3(0, 4.1, 5.2), phase: p * 0.2 });
+    // Spoked Driving Wheels (1.75 m C55 / 1.40 m D51) + Crimson-Fluted Side Connecting Rods
+    const wheelR = isD51 ? 0.68 : 0.85;
+    const wheelGeo = track(new THREE.CylinderGeometry(wheelR, wheelR, 0.16, 12));
+    wheelGeo.rotateZ(Math.PI / 2);
+    const wheelZs = isD51 ? [-0.6, 1.0, 2.6, 4.15] : [-0.2, 1.75, 3.65];
+    for (const wz of wheelZs) {
+      const axle = new THREE.Group();
+      axle.position.set(0, wheelR + 0.14, wz);
+      for (const wx of [-0.62, 0.62]) {
+        const w = new THREE.Mesh(wheelGeo, mats.railSteel);
+        w.position.x = wx;
+        axle.add(w);
+      }
+      loco.add(axle);
+      wheelBucket.push(axle);
+    }
+    for (const wx of [-0.74, 0.74]) {
+      const rod = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.15, 4.35)), rodCrimsonMat);
+      rod.position.set(wx, wheelR + 0.14, 1.72);
+      loco.add(rod);
+    }
+    if (includeTender) {
+      const tender = new THREE.Mesh(track(new THREE.BoxGeometry(2.45, 2.05, 5.4)), mats.darkIron);
+      tender.position.set(0, 1.98, -7.7);
+      loco.add(tender);
+      const coal = new THREE.Mesh(track(new THREE.BoxGeometry(2.05, 0.55, 4.2)), mats.pbr.asphalt1940);
+      coal.position.set(0, 3.15, -7.5);
+      loco.add(coal);
+    }
+    for (let p = 0; p < 4; p++) {
+      const puff = new THREE.Mesh(track(new THREE.DodecahedronGeometry(0.82, 1)), steamMat);
+      puff.position.set(0, 4.1, 4.65);
+      loco.add(puff);
+      steamPuffs.push({ mesh: puff, baseOffset: new THREE.Vector3(0, 4.1, 4.65), phase: p * 0.25 });
+    }
+    return loco;
+  };
+
+  const build1938Coach = (lengthM = 14.8): THREE.Group => {
+    const coach = new THREE.Group();
+    const body = new THREE.Mesh(track(new THREE.BoxGeometry(2.62, 2.45, lengthM)), coachMaroonMat);
+    body.position.y = 2.05;
+    coach.add(body);
+    // Gold/cream waist stripe + recessed warm multi-window ribbon + arched dark roof + torpedo roof vents
+    const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(2.67, 0.12, lengthM - 0.8)), brassGoldMat);
+    stripe.position.y = 1.62;
+    coach.add(stripe);
+    const winRibbon = new THREE.Mesh(track(new THREE.BoxGeometry(2.68, 0.82, lengthM - 2.2)), mats.windowWarmNight);
+    winRibbon.position.y = 2.38;
+    coach.add(winRibbon);
+    // Window mullions separating vertical sash panes
+    for (let mz = -(lengthM * 0.5 - 1.4); mz <= lengthM * 0.5 - 1.4; mz += 1.35) {
+      const mull = new THREE.Mesh(track(new THREE.BoxGeometry(2.71, 0.88, 0.16)), coachMaroonMat);
+      mull.position.set(0, 2.38, mz);
+      coach.add(mull);
+    }
+    const roof = new THREE.Mesh(track(new THREE.BoxGeometry(2.74, 0.38, lengthM + 0.3)), mats.pbr.mansardSlate);
+    roof.position.y = 3.44;
+    coach.add(roof);
+    const clerestory = new THREE.Mesh(track(new THREE.BoxGeometry(1.45, 0.26, lengthM - 1.8)), mats.darkIron);
+    clerestory.position.y = 3.72;
+    coach.add(clerestory);
+    // Twin 2-axle bogies + dark underframe
+    const under = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 0.48, lengthM - 0.6)), mats.darkIron);
+    under.position.y = 0.72;
+    coach.add(under);
+    return coach;
+  };
+
+  function createSteamTrain(coachCount: number, isD51 = false): THREE.Group {
+    const train = new THREE.Group();
+    const loco = buildDetailed1940Loco(straightTrainWheels, isD51, true);
+    train.add(loco);
+    for (let c = 0; c < coachCount; c++) {
+      const coach = build1938Coach(13.8);
+      coach.position.set(0, 0, -17.8 - c * 14.8);
+      train.add(coach);
     }
     return train;
   }
@@ -623,41 +755,39 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
   group.add(trainFreight);
   movers.push({ mesh: trainFreight, x1: -480, z1: getMainRailZ(-480) - 22.5, x2: 820, z2: getMainRailZ(820) - 22.5, speed: 12.2, phase: 0.45, laneOffset: 0 });
 
-  // Helper to create multi-car curved steam train movers along any spline track!
+  // Helper to create multi-car curved 1940 steam train movers along any spline track!
   function buildCurvedSteamTrain(
     curve: THREE.CatmullRomCurve3,
     coachCount: number,
     speed: number,
     phase: number,
-    carSpacingT: number
+    carSpacingT: number,
+    opts: { isD51?: boolean; stopTs?: number[]; dwellSec?: number; shuttleMode?: boolean } = {}
   ): CurvedTrainMover {
     const cars: THREE.Object3D[] = [];
-    const loco = new THREE.Group();
-    const boiler = new THREE.Mesh(track(new THREE.CylinderGeometry(0.98, 0.98, 7.2, 10)), mats.darkIron);
-    boiler.rotation.x = Math.PI / 2;
-    boiler.position.set(0, 1.95, 0.5);
-    loco.add(boiler);
-    const stack = new THREE.Mesh(track(new THREE.CylinderGeometry(0.3, 0.26, 1.6, 8)), mats.darkIron);
-    stack.position.set(0, 3.2, 3.2);
-    loco.add(stack);
-    const cab = new THREE.Mesh(track(new THREE.BoxGeometry(2.5, 2.8, 2.6)), mats.darkIron);
-    cab.position.set(0, 2.1, -3.5);
-    loco.add(cab);
-    for (let p = 0; p < 3; p++) {
-      const puff = new THREE.Mesh(track(new THREE.DodecahedronGeometry(0.75, 1)), steamMat);
-      puff.position.set(0, 4.0, 3.2);
-      loco.add(puff);
-      steamPuffs.push({ mesh: puff, baseOffset: new THREE.Vector3(0, 4.0, 3.2), phase: p * 0.33 });
-    }
+    const drivingWheels: THREE.Object3D[] = [];
+    const loco = buildDetailed1940Loco(drivingWheels, Boolean(opts.isD51), true);
     group.add(loco);
     cars.push(loco);
     for (let c = 0; c < coachCount; c++) {
-      const car = new THREE.Mesh(track(new THREE.BoxGeometry(2.55, 2.6, 12.6)), mats.pbr.hinokiTimber);
-      car.position.y = 1.9;
+      const car = build1938Coach(13.6);
       group.add(car);
       cars.push(car);
     }
-    return { cars, curve, speed, phase, carSpacingT };
+    return {
+      cars,
+      curve,
+      speed,
+      phase,
+      carSpacingT,
+      drivingWheels,
+      stopTs: opts.stopTs,
+      dwellSec: opts.dwellSec ?? 0,
+      dwellTimer: 0,
+      lastStopIdx: -1,
+      shuttleMode: opts.shuttleMode ?? false,
+      shuttleDir: 1,
+    };
   }
 
   const curvedTrains: CurvedTrainMover[] = [];
@@ -675,28 +805,70 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
   ];
   const tamsuiNorthCurve = new THREE.CatmullRomCurve3(tamsuiNorthPts);
   const tamsuiSouthCurve = new THREE.CatmullRomCurve3([...tamsuiNorthPts].reverse().map((v) => new THREE.Vector3(v.x - 4.4, v.y, v.z - 2.2)));
-  curvedTrains.push(buildCurvedSteamTrain(tamsuiNorthCurve, 3, 0.017, 0.14, 0.015));
-  curvedTrains.push(buildCurvedSteamTrain(tamsuiSouthCurve, 3, 0.016, 0.62, 0.015));
+  curvedTrains.push(buildCurvedSteamTrain(tamsuiNorthCurve, 3, 0.017, 0.14, 0.0145));
+  curvedTrains.push(buildCurvedSteamTrain(tamsuiSouthCurve, 3, 0.016, 0.62, 0.0145));
 
-  // C. WEST MAIN LINE SOUTHBOUND & NORTHBOUND DOWN ZHONGHUA RD (縱貫線經北門延伸中華路南下萬華／板橋!)
+  // C. WEST MAIN LINE SOUTHBOUND & NORTHBOUND DOWN ZHONGHUA RD TO WANHUA STATION (縱貫線臺北驛 → 北門平交道 → 中華路 → 萬華車站!)
+  // Locked 100% onto exact twin steel rails from urbanBase.ts (0 derailment!) with real station dwells at Taihoku & Wanhua!
   const zhonghuaSouthPts = [
-    new THREE.Vector3(160, 0.2, getMainRailZ(160) + 22.5),
-    new THREE.Vector3(-120, 0.2, getMainRailZ(-120) + 22.5),
-    new THREE.Vector3(-535, 0.2, getMainRailZ(-535) + 22.5),
-    new THREE.Vector3(-636, 0.2, -24),
-    new THREE.Vector3(-698, 0.2, 48),
-    new THREE.Vector3(-730, 0.2, 175),
-    new THREE.Vector3(-758, 0.2, 380),
-    new THREE.Vector3(-784, 0.2, 620),
-    new THREE.Vector3(-810, 0.2, 860),
-    new THREE.Vector3(-828, 0.2, 1040),
+    new THREE.Vector3(160, 0.18, getMainRailZ(160) + 22.5),
+    new THREE.Vector3(-180, 0.18, getMainRailZ(-180) + 22.5), // Taihoku Station Platform
+    new THREE.Vector3(-535, 0.18, getMainRailZ(-535) + 22.5),
+    new THREE.Vector3(-636, 0.18, -24),                       // North Gate Grade Crossing (北門平交道)
+    new THREE.Vector3(-698, 0.18, 48),
+    new THREE.Vector3(-730, 0.18, 175),
+    new THREE.Vector3(-758, 0.18, 380),                       // Ximen Grade Crossing (西門平交道)
+    new THREE.Vector3(-784, 0.18, 620),
+    new THREE.Vector3(-810, 0.18, 860),
+    new THREE.Vector3(-828, 0.18, 1040),
+    new THREE.Vector3(-842, 0.18, 1175),                      // Wanhua Station Platform (萬華驛!)
+  ];
+  const zhonghuaNorthPts = [
+    new THREE.Vector3(-851, 0.18, 1175),                      // Depart Wanhua Station Northbound
+    new THREE.Vector3(-837, 0.18, 1040),
+    new THREE.Vector3(-819, 0.18, 860),
+    new THREE.Vector3(-793, 0.18, 620),
+    new THREE.Vector3(-767, 0.18, 380),
+    new THREE.Vector3(-739, 0.18, 175),
+    new THREE.Vector3(-707, 0.18, 42),
+    new THREE.Vector3(-646, 0.18, -32),
+    new THREE.Vector3(-535, 0.18, getMainRailZ(-535) + 15.0),
+    new THREE.Vector3(-180, 0.18, getMainRailZ(-180) + 15.0), // Arrive Taihoku Station Platform
+    new THREE.Vector3(160, 0.18, getMainRailZ(160) + 15.0),
   ];
   const zhonghuaSouthCurve = new THREE.CatmullRomCurve3(zhonghuaSouthPts);
-  const zhonghuaNorthCurve = new THREE.CatmullRomCurve3(
-    [...zhonghuaSouthPts].reverse().map((v) => new THREE.Vector3(v.x - 4.6, v.y, v.z - 3.6))
+  const zhonghuaNorthCurve = new THREE.CatmullRomCurve3(zhonghuaNorthPts);
+  // C55 Express Southbound (Taihoku -> Wanhua) & Northbound (Wanhua -> Taihoku), dwelling 5.5s at Taihoku & Wanhua!
+  curvedTrains.push(
+    buildCurvedSteamTrain(zhonghuaSouthCurve, 4, 0.0135, 0.24, 0.0095, {
+      isD51: false,
+      stopTs: [0.17, 0.93],
+      dwellSec: 5.5,
+    })
   );
-  curvedTrains.push(buildCurvedSteamTrain(zhonghuaSouthCurve, 4, 0.013, 0.28, 0.011));
-  curvedTrains.push(buildCurvedSteamTrain(zhonghuaNorthCurve, 4, 0.0125, 0.74, 0.011));
+  curvedTrains.push(
+    buildCurvedSteamTrain(zhonghuaNorthCurve, 4, 0.013, 0.66, 0.0095, {
+      isD51: false,
+      stopTs: [0.06, 0.82],
+      dwellSec: 5.5,
+    })
+  );
+
+  // D. LIVE ROUNDHOUSE DISPATCH STEAM LOCOMOTIVE (D51/800) shuttling between Roundhouse Turntable Lead & Mainline Yard!
+  const roundhouseLeadCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(134, 0.18, 57),
+    new THREE.Vector3(118, 0.18, 24),
+    new THREE.Vector3(88, 0.18, -8),
+    new THREE.Vector3(42, 0.18, getMainRailZ(42) + 22.5),
+    new THREE.Vector3(-40, 0.18, getMainRailZ(-40) + 22.5),
+  ]);
+  curvedTrains.push(
+    buildCurvedSteamTrain(roundhouseLeadCurve, 0, 0.032, 0.15, 0.01, {
+      isD51: true,
+      shuttleMode: true,
+      dwellSec: 4.0,
+    })
+  );
 
   // =========================================================================
   // 5. 50 ANIMATED BICYCLES (50% MIX) IN LEFT-HAND OUTER LANES!
@@ -945,14 +1117,69 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
       m.mesh.rotation.y = heading;
     }
 
-    // 3. Update all curved steam trains (North/South Tamsui Line + South/North Zhonghua Rd West Main Line)
+    // 3. Update all curved steam trains (Tamsui Line, Zhonghua Rd -> Wanhua Station Express w/ dwells, & Roundhouse Shuttle!)
+    for (const w of straightTrainWheels) {
+      w.rotation.x += dt * 4.5;
+    }
     for (const ct of curvedTrains) {
-      ct.phase = (ct.phase + ct.speed * dt) % 1;
+      let movingFactor = 1.0;
+      if (ct.shuttleMode) {
+        if ((ct.dwellTimer ?? 0) > 0) {
+          ct.dwellTimer = Math.max(0, (ct.dwellTimer ?? 0) - dt);
+          movingFactor = 0.0;
+        } else {
+          const dir = ct.shuttleDir ?? 1;
+          ct.phase += ct.speed * dt * dir;
+          if (ct.phase >= 0.94) {
+            ct.phase = 0.94;
+            ct.shuttleDir = -1;
+            ct.dwellTimer = ct.dwellSec ?? 4.0;
+          } else if (ct.phase <= 0.08) {
+            ct.phase = 0.08;
+            ct.shuttleDir = 1;
+            ct.dwellTimer = ct.dwellSec ?? 4.0;
+          }
+        }
+      } else {
+        if ((ct.dwellTimer ?? 0) > 0) {
+          ct.dwellTimer = Math.max(0, (ct.dwellTimer ?? 0) - dt);
+          movingFactor = 0.0;
+        } else {
+          const prevPhase = ct.phase;
+          // Smooth approach slowdown near Taihoku & Wanhua stations
+          if (ct.stopTs) {
+            for (const st of ct.stopTs) {
+              const distToStop = Math.abs(ct.phase - st);
+              if (distToStop < 0.035) {
+                movingFactor = Math.min(movingFactor, Math.max(0.28, distToStop / 0.035));
+              }
+            }
+          }
+          ct.phase = (ct.phase + ct.speed * movingFactor * dt) % 1;
+          if (ct.stopTs && (ct.dwellSec ?? 0) > 0) {
+            ct.stopTs.forEach((st, idx) => {
+              const crossed = prevPhase < st && ct.phase >= st;
+              if (crossed && ct.lastStopIdx !== idx) {
+                ct.phase = st;
+                ct.dwellTimer = ct.dwellSec ?? 5.0;
+                ct.lastStopIdx = idx;
+                movingFactor = 0.0;
+              }
+            });
+            if (ct.phase < prevPhase) ct.lastStopIdx = -1;
+          }
+        }
+      }
+      for (const w of ct.drivingWheels) {
+        w.rotation.x += dt * 4.8 * movingFactor * (ct.shuttleDir ?? 1);
+      }
       ct.cars.forEach((car, idx) => {
-        const t = (ct.phase - idx * ct.carSpacingT + 1) % 1;
-        ct.curve.getPointAt(t, _pt);
-        ct.curve.getTangentAt(t, _tan);
-        car.position.set(_pt.x, idx === 0 ? 0.18 : 1.9, _pt.z);
+        const rawT = ct.shuttleMode
+          ? Math.max(0.02, Math.min(0.98, ct.phase - idx * ct.carSpacingT))
+          : (ct.phase - idx * ct.carSpacingT + 1) % 1;
+        ct.curve.getPointAt(rawT, _pt);
+        ct.curve.getTangentAt(rawT, _tan);
+        car.position.set(_pt.x, 0.18, _pt.z);
         car.rotation.y = Math.atan2(_tan.x, _tan.z);
       });
     }

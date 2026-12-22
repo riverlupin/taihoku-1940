@@ -144,3 +144,12 @@
 6. `scripts/fetch_polyhaven_pbr.py`：Poly Haven 2K CC0 PBR 貼圖自動下載腳本（已實測下載 9 組 36 張 2K 貼圖無誤；快取不進 Git，本機跑腳本 10 秒拉回）
 7. `scripts/colab_hunyuan3d_ornaments.py` & `scripts/run_colab_ornaments.sh`：Colab L4 Hunyuan3D-2.1 形狀雕刻件腳本（語法已查驗，**尚未於真實 Colab GPU 實跑**；且目前採「修模不烘焙」，暫不使用）
 8. `scripts/blender_tier_s_builder.py` / `colab_remote_driver.py` / `run_colab_tier_s.sh`：已升級支援 Poly Haven PBR、大阪商船第 1 輪新版雕塑（暫停未出圖）、以及原生 `GLTFLoader` 相容最佳化。
+
+
+---
+
+## 六、 v5.0 強制增補規範：既存建築「進 Colab 前六視角對照閘門」與「明信片繪葉書基本圖源」（2026-12-22 確立）
+
+- **Stage 0 強制圖源規則**：不論 S 級既存建築或 A 級已消失／改建建築，Stage 0 資料蒐集**必須將日治時期明信片（`繪葉書` / `絵葉書` / `postcard`，含黑白與手工上色版）及相關歷史影像片段（如《南進台灣》等紀錄片截圖）納入基本必查範圍**，用以補強正面年代演變、色彩依據與側面／背面盲區；並同樣遵守逐張目視核驗、零張冠李戴鐵律。
+- **進 Colab 前強制閘門規則**：凡屬**既存建築**（全體 S 級 15 棟＋A-1 現存 6 棟），在進入任何 Colab GPU 渲染／烘焙前，**必須**將本機渲染之 **① 正面直視圖、② 東／西／南／北四向立面圖、③ 屋頂正俯瞰圖與高空鳥瞰圖**，全數與**現存實照及 Z19 衛星／空拍屋頂圖**逐張親眼比對，揪出屋頂／塔頂造型、旋轉方位、一樓迴廊、轉角收頭與背面錯誤並完成修正重驗後，始得進入 Colab。
+- 完整檢核表與標準作業程序詳見：[docs/V5_EXTANT_PRE_COLAB_GATE_SOP.md](./V5_EXTANT_PRE_COLAB_GATE_SOP.md)。

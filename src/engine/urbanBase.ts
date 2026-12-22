@@ -586,8 +586,8 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
   sleeperInst.updateMatrix();
   group.add(sleeperInst);
 
-  // Helper to build a curved ballast + twin Cape-gauge rail line
-  function addCurvedRailLine(pts: THREE.Vector3[], ballastW: number, segments = 56) {
+  // Helper to build a curved ballast + twin 1067 mm Cape-gauge rail line + instanced creosote wooden sleepers!
+  function addCurvedRailLine(pts: THREE.Vector3[], ballastW: number, segments = 56, addSleepers = true) {
     const curve = new THREE.CatmullRomCurve3(pts);
     if (ballastW > 0) {
       const bGeo = trackGeo(new THREE.TubeGeometry(curve, segments, ballastW, 6, false));
@@ -597,6 +597,30 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
       bMesh.matrixAutoUpdate = false;
       bMesh.updateMatrix();
       group.add(bMesh);
+    }
+
+    if (addSleepers) {
+      const curveLen = curve.getLength();
+      const count = Math.max(8, Math.floor(curveLen / 1.9));
+      const cSleepers = new THREE.InstancedMesh(sleeperGeo, mats.woodSleeper, count);
+      cSleepers.receiveShadow = true;
+      const pTmp = new THREE.Vector3();
+      const tTmp = new THREE.Vector3();
+      for (let i = 0; i < count; i++) {
+        const u = i / Math.max(1, count - 1);
+        curve.getPointAt(u, pTmp);
+        curve.getTangentAt(u, tTmp);
+        dummy.position.set(pTmp.x, 0.11, pTmp.z);
+        dummy.rotation.set(0, Math.atan2(tTmp.z, -tTmp.x), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        cSleepers.setMatrixAt(i, dummy.matrix);
+      }
+      cSleepers.instanceMatrix.needsUpdate = true;
+      cSleepers.computeBoundingSphere();
+      cSleepers.matrixAutoUpdate = false;
+      cSleepers.updateMatrix();
+      group.add(cSleepers);
     }
 
     for (const offset of [-0.54, 0.54]) {
@@ -617,35 +641,144 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
     }
   }
 
-  // DOUBLE-TRACK WEST MAIN LINE curving continuously SW from main tracks past North Gate down 中華路一段 (z = 1040)!
-  addCurvedRailLine(
-    [
-      new THREE.Vector3(-535, 0.18, getMainRailZ(-535) + 22.5),
-      new THREE.Vector3(-636, 0.18, -24),
-      new THREE.Vector3(-698, 0.18, 48),
-      new THREE.Vector3(-730, 0.18, 175),
-      new THREE.Vector3(-758, 0.18, 380),
-      new THREE.Vector3(-784, 0.18, 620),
-      new THREE.Vector3(-810, 0.18, 860),
-      new THREE.Vector3(-828, 0.18, 1040),
-    ],
-    11.5,
-    72
-  );
-  addCurvedRailLine(
-    [
-      new THREE.Vector3(-535, 0.18, getMainRailZ(-535) + 15.0),
-      new THREE.Vector3(-646, 0.18, -32),
-      new THREE.Vector3(-707, 0.18, 42),
-      new THREE.Vector3(-739, 0.18, 175),
-      new THREE.Vector3(-767, 0.18, 380),
-      new THREE.Vector3(-793, 0.18, 620),
-      new THREE.Vector3(-819, 0.18, 860),
-      new THREE.Vector3(-837, 0.18, 1040),
-    ],
-    0,
-    72
-  );
+  // DOUBLE-TRACK WEST MAIN LINE curving continuously SW from Taihoku Station past North Gate down 中華路一段 ALL THE WAY TO WANHUA STATION (萬華驛, z = 1175)!
+  const zhonghuaSouthPts = [
+    new THREE.Vector3(-535, 0.18, getMainRailZ(-535) + 22.5),
+    new THREE.Vector3(-636, 0.18, -24),
+    new THREE.Vector3(-698, 0.18, 48),
+    new THREE.Vector3(-730, 0.18, 175),
+    new THREE.Vector3(-758, 0.18, 380),
+    new THREE.Vector3(-784, 0.18, 620),
+    new THREE.Vector3(-810, 0.18, 860),
+    new THREE.Vector3(-828, 0.18, 1040),
+    new THREE.Vector3(-842, 0.18, 1175),
+  ];
+  const zhonghuaNorthPts = [
+    new THREE.Vector3(-535, 0.18, getMainRailZ(-535) + 15.0),
+    new THREE.Vector3(-646, 0.18, -32),
+    new THREE.Vector3(-707, 0.18, 42),
+    new THREE.Vector3(-739, 0.18, 175),
+    new THREE.Vector3(-767, 0.18, 380),
+    new THREE.Vector3(-793, 0.18, 620),
+    new THREE.Vector3(-819, 0.18, 860),
+    new THREE.Vector3(-837, 0.18, 1040),
+    new THREE.Vector3(-851, 0.18, 1175),
+  ];
+  addCurvedRailLine(zhonghuaSouthPts, 12.5, 84, true);
+  addCurvedRailLine(zhonghuaNorthPts, 0, 84, true);
+
+  // 1940 Japanese-era Grade Crossings (北門平交道 & 西門平交道) + Semaphore Arm Signals (臂木式號誌機)
+  const addGradeCrossing = (cx: number, cz: number, rotY: number) => {
+    const cg = new THREE.Group();
+    cg.position.set(cx, 0, cz);
+    cg.rotation.y = rotY;
+    const deck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(16, 0.22, 10.5)), mats.woodSleeper);
+    deck.position.y = 0.11;
+    cg.add(deck);
+    // Watchman hut + yellow/black striped counterweighted crossing barriers (遮斷機)
+    const hut = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 2.8, 2.4)), mats.pbr.hinokiTimber);
+    hut.position.set(10.2, 1.4, -4.5);
+    cg.add(hut);
+    const hutRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.1, 0.35, 2.9)), mats.photo.kawaraRoof);
+    hutRoof.position.set(10.2, 2.95, -4.5);
+    cg.add(hutRoof);
+    for (const bx of [-9.4, 9.4]) {
+      const post = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.16, 1.6, 6)), mats.darkIron);
+      post.position.set(bx, 0.8, 4.8);
+      cg.add(post);
+      const arm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 5.2, 0.16)), mats.pbr.ochreTile13);
+      arm.position.set(bx, 3.1, 4.8);
+      arm.rotation.z = bx > 0 ? 0.32 : -0.32;
+      cg.add(arm);
+    }
+    group.add(cg);
+  };
+  addGradeCrossing(-641, -28, 0.55);   // 北門平交道 (North Gate Grade Crossing)
+  addGradeCrossing(-762, 380, -0.11);  // 西門平交道 (Ximen / Hengyang Grade Crossing)
+
+  const addSemaphoreSignal = (sx: number, sz: number, rotY: number) => {
+    const sg = new THREE.Group();
+    sg.position.set(sx, 0, sz);
+    sg.rotation.y = rotY;
+    const mastLow = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 2.8, 6)), mats.darkIron);
+    mastLow.position.y = 1.4;
+    sg.add(mastLow);
+    const mastHi = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.09, 0.11, 3.2, 6)), mats.pbr.whiteStoneBand);
+    mastHi.position.y = 4.4;
+    sg.add(mastHi);
+    const blade = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.15, 0.24, 0.08)), mats.pbr.tatsunoBrick);
+    blade.position.set(0.55, 5.35, 0);
+    blade.rotation.z = -0.55; // Lowered -32 deg CLEAR aspect
+    sg.add(blade);
+    const blade2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 0.22, 0.08)), mats.pbr.tatsunoBrick);
+    blade2.position.set(0.45, 4.35, 0);
+    sg.add(blade2);
+    group.add(sg);
+  };
+  addSemaphoreSignal(60, getMainRailZ(60) + 28, 0);      // Roundhouse yard throat
+  addSemaphoreSignal(-520, getMainRailZ(-520) + 28, 0);  // Taihoku West departure
+  addSemaphoreSignal(-708, 95, -0.14);                   // Zhonghua Rd Southbound home
+  addSemaphoreSignal(-822, 1020, -0.11);                 // Wanhua Station approach
+
+  // 1918–1986 2nd-Gen WANHUA STATION (萬華驛 / 艋舺驛) at the southern Zhonghua Rd double-track terminus!
+  // Verified via colorized postcard (26_slot4_wanhua_station_bangkah_postcard.jpg):
+  //   1F red brick + 2F half-timbered white plaster/dark wood + steep hip-and-gable tile roof + iconic 唐破風 (Karahafu) canopy!
+  const wanhuaSta = new THREE.Group();
+  wanhuaSta.position.set(-814, 0, 1110);
+  wanhuaSta.rotation.y = -0.11; // Parallel to Zhonghua Rd mainline tracks
+  // Brick-edged covered platform directly flanking Southbound track (-835, 1110)
+  const whPlat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.8, 0.85, 76)), mats.pbr.tatsunoBrick);
+  whPlat.position.set(-14.5, 0.42, 0);
+  wanhuaSta.add(whPlat);
+  const whPlatTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.5, 0.14, 75.5)), mats.sidewalkStone);
+  whPlatTop.position.set(-14.5, 0.9, 0);
+  wanhuaSta.add(whPlatTop);
+  const whPlatCanopy = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.6, 0.28, 56)), mats.photo.kawaraRoof);
+  whPlatCanopy.position.set(-14.0, 4.35, 0);
+  wanhuaSta.add(whPlatCanopy);
+  for (let pz = -24; pz <= 24; pz += 6) {
+    const col = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.26, 3.6, 0.26)), mats.pbr.hinokiTimber);
+    col.position.set(-13.8, 2.6, pz);
+    wanhuaSta.add(col);
+  }
+  // 2-story Wanhua Station Headhouse (1F red brick + 2F half-timbered upper story + steep 入母屋 kawara roof + 唐破風 porch)
+  const wh1F = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11.5, 4.1, 30)), mats.pbr.tatsunoBrick);
+  wh1F.position.set(-4.5, 2.05, 0);
+  wanhuaSta.add(wh1F);
+  const wh2F = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.6, 3.3, 19.5)), mats.pbr.washedTerrazzo);
+  wh2F.position.set(-4.5, 5.75, 0);
+  wanhuaSta.add(wh2F);
+  // Half-timbered vertical & diagonal dark wood framing on 2F
+  for (let tz = -8.5; tz <= 8.5; tz += 3.4) {
+    const post = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.85, 3.3, 0.28)), mats.pbr.hinokiTimber);
+    post.position.set(-4.5, 5.75, tz);
+    wanhuaSta.add(post);
+  }
+  const wh2FWin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.8, 1.35, 14.0)), mats.windowWarmNight);
+  wh2FWin.position.set(-4.5, 5.85, 0);
+  wanhuaSta.add(wh2FWin);
+  // Steep hip-and-gable smoked kawara tile roof (lower wing roofs + upper central gable roof)
+  const whLowerRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(13.2, 1.3, 32.5)), mats.photo.kawaraRoof);
+  whLowerRoof.position.set(-4.5, 4.65, 0);
+  wanhuaSta.add(whLowerRoof);
+  const whUpperRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(13.5, 4.2, 4)), mats.photo.kawaraRoof);
+  whUpperRoof.rotation.y = Math.PI / 4;
+  whUpperRoof.scale.set(0.85, 1.0, 1.45);
+  whUpperRoof.position.set(-4.5, 9.45, 0);
+  wanhuaSta.add(whUpperRoof);
+  // Iconic Japanese Karahafu (唐破風) curved entrance canopy facing East street plaza (+X)
+  const whPorchRoof = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.4, 3.8, 5.2, 12, 1, false, 0, Math.PI)), mats.photo.kawaraRoof);
+  whPorchRoof.rotation.z = Math.PI / 2;
+  whPorchRoof.rotation.y = Math.PI / 2;
+  whPorchRoof.scale.set(1.0, 0.52, 1.0);
+  whPorchRoof.position.set(3.2, 4.15, 0);
+  wanhuaSta.add(whPorchRoof);
+  for (const pz of [-2.4, 2.4]) {
+    const pCol = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 3.8, 0.32)), mats.pbr.hinokiTimber);
+    pCol.position.set(5.1, 1.9, pz);
+    wanhuaSta.add(pCol);
+  }
+  group.add(wanhuaSta);
 
   // RESTORED: Iconic Northbound Tamsui Line (淡水線) calibrated strictly to 1945 US Army Map!
   // Peels off northmost main track, curves gracefully around Tobacco Factory (62, -162) & runs north at x=264..290!

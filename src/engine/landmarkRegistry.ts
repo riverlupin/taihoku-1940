@@ -6,6 +6,7 @@ import type { EraId, LandmarkRecord, LodTier } from './types';
 
 export interface TierSManifestEntry {
   landmarkId: string;
+  targetChildName?: string;
   slug: string;
   file: string;
   enabled?: boolean;
@@ -22,6 +23,7 @@ export interface TierSManifest {
 
 export interface GlbOverrideOptions {
   enableShadows?: boolean;
+  targetChildName?: string;
   offset?: [number, number, number];
   rotationY?: number;
   scale?: number;
@@ -136,6 +138,7 @@ export class LandmarkRegistry {
       try {
         const group = await this.loadGlbOverride(entry.landmarkId, glbUrl, {
           enableShadows: options.enableShadows ?? true,
+          targetChildName: entry.targetChildName,
           offset: entry.offset,
           rotationY: entry.rotationY,
           scale: entry.scale,
@@ -161,8 +164,11 @@ export class LandmarkRegistry {
     options: GlbOverrideOptions = {}
   ): Promise<THREE.Group | null> {
     const spec = this.specs.get(id);
-    const target = this.sceneObjects.get(id);
-    if (!spec || !target) return null;
+    const rootTarget = this.sceneObjects.get(id);
+    if (!spec || !rootTarget) return null;
+    const target = options.targetChildName
+      ? (rootTarget.getObjectByName(options.targetChildName) ?? rootTarget)
+      : rootTarget;
 
     let model = this.glbCache.get(glbUrl);
     if (!model) {
@@ -172,7 +178,8 @@ export class LandmarkRegistry {
     }
 
     const clone = model.clone(true);
-    clone.name = `${id}_GLB_Override`;
+    const overrideName = `${options.targetChildName ?? id}_GLB_Override`;
+    clone.name = overrideName;
     if (options.offset) {
       clone.position.set(options.offset[0], options.offset[1], options.offset[2]);
     }
@@ -201,7 +208,7 @@ export class LandmarkRegistry {
     // Preserve invisible raycast proxy (mesh with visible === false material)
     // and remove any prior GLB override if reloading.
     for (const child of [...target.children]) {
-      if (child.name === `${id}_GLB_Override`) {
+      if (child.name === overrideName) {
         target.remove(child);
         continue;
       }
