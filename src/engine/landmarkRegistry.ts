@@ -198,8 +198,22 @@ export class LandmarkRegistry {
         mesh.receiveShadow = castShadows;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const m of mats) {
-          if (m && 'envMapIntensity' in m) {
-            (m as THREE.MeshStandardMaterial).envMapIntensity = 1.0;
+          if (m && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            const std = m as THREE.MeshStandardMaterial;
+            // Permanent GLB Color & PBR Calibration Guard:
+            // 1. Ensure sRGB diffuse maps stay in sRGB colorSpace (prevent double-gamma washout)
+            if (std.map && std.map.colorSpace !== THREE.SRGBColorSpace) {
+              std.map.colorSpace = THREE.SRGBColorSpace;
+              std.map.needsUpdate = true;
+            }
+            // 2. Clamp out-of-spec Blender Math-node roughness (> 1.0) into [0.04, 0.98]
+            if (typeof std.roughness === 'number') {
+              std.roughness = Math.max(0.04, Math.min(0.98, std.roughness));
+            }
+            // 3. Harmonize IBL reflection intensity with procedural Taihoku architecture
+            //    (matte masonry uses gentler PMREM fill so ACES tone-mapping never washes out red brick/olive tile;
+            //    reflective glass & bronze keep crisp specular highlights)
+            std.envMapIntensity = std.roughness < 0.35 || std.metalness > 0.4 ? 1.05 : 0.72;
           }
         }
       }
