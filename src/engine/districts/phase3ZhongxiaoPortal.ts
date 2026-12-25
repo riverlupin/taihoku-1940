@@ -1279,10 +1279,13 @@ export function buildKangyoBankMayaDetailed(
 
 /**
  * PHASE 3.7 — KIKUMOTO DEPARTMENT STORE (1932 菊元百貨「七重天」)
- * Positioned at SE corner of 榮町通 (Hengyang Rd) × 京町通 (Bo'ai Rd) = (-516, 634).
- * Authentic 7-story 1932 Modernist / Art Deco department store: chamfered NW corner entrance,
- * recessed dark stone ground arcade, warm ochre grooved tile + cream horizontal spandrel bands,
- * continuous steel ribbon windows, 6F stepped parapet terrace, and iconic 7F glazed sky pavilion + flagpole!
+ * Historically corrected to NORTHWEST corner of 榮町通 (Hengyang Rd) × 京町通 (Bo'ai Rd) = (-567.0, 586.5),
+ * verified across 4 primary sources (OSM 25.042456/121.511312, 2024 1:50 restoration model compass, 1942 Lee Huo-tseng photo).
+ * Chamfered SE corner grand entrance facing the intersection (+X, +Z):
+ * - 1F rectangular dark stone/terrazzo arcade piers along South (Hengyang) & East (Bo'ai), ceramic tile arcade floor & `行商元菊` lintel
+ * - 2F–5F warm ochre grooved tile + recessed vertical multi-pane window bays + crisp horizontal stringcourses + projecting 5F cornice
+ * - 6F recessed glazed sky dining gallery (`菊元食堂`) wrapping around
+ * - 7F stepped Art Deco penthouse crown (`七重天`) with circular golden-bronze `榮` emblem facing SE + central flagpole!
  */
 export function buildKikumotoDeptStoreDetailed(
   mats: MaterialLibrary,
@@ -1303,61 +1306,180 @@ export function buildKikumotoDeptStoreDetailed(
   ];
   const baseDarkMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#4a4640'),
+      color: new THREE.Color('#4c4842'),
       roughness: 0.72,
       metalness: 0.08,
     })
   );
+  const bronzeEmblemMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#b89248'),
+      roughness: 0.36,
+      metalness: 0.68,
+    })
+  );
+  const frameDarkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#2c2a28'),
+      roughness: 0.65,
+      metalness: 0.18,
+    })
+  );
 
-  // 1F Recessed Department Store Arcade + Showcase Display Windows
-  addBox(kiku, track, 21.6, 4.4, 19.6, 1.2, 2.2, 1.2, baseDarkMat);
-  addBox(kiku, track, 22.0, 2.8, 17.0, 1.0, 1.9, 1.0, mats.windowWarmNight);
-  // Outer arcade piers along North (Hengyang Rd) & West (Bo'ai Rd)
-  for (let x = -11.4; x <= 11.4; x += 4.56) {
-    addBox(kiku, track, 0.9, 4.5, 0.9, x, 2.25, -10.8, baseDarkMat);
-  }
-  for (let z = -6.5; z <= 10.5; z += 4.25) {
-    addBox(kiku, track, 0.9, 4.5, 0.9, -11.8, 2.25, z, baseDarkMat);
+  // CanvasTexture for `行商元菊` lintel & circular `榮` rooftop medallion
+  let lintelMat: THREE.Material = baseDarkMat;
+  let crestMat: THREE.Material = bronzeEmblemMat;
+  if (typeof document !== 'undefined') {
+    const lc = document.createElement('canvas');
+    lc.width = 256;
+    lc.height = 64;
+    const lctx = lc.getContext('2d');
+    if (lctx) {
+      lctx.fillStyle = '#24221e';
+      lctx.fillRect(0, 0, 256, 64);
+      lctx.strokeStyle = '#d4b464';
+      lctx.lineWidth = 4;
+      lctx.strokeRect(4, 4, 248, 56);
+      lctx.fillStyle = '#f2d98d';
+      lctx.font = 'bold 34px "Noto Serif TC", serif';
+      lctx.textAlign = 'center';
+      lctx.textBaseline = 'middle';
+      lctx.fillText('行 商 元 菊', 128, 34);
+    }
+    const lTex = new THREE.CanvasTexture(lc);
+    lTex.colorSpace = THREE.SRGBColorSpace;
+    lintelMat = trackMat(new THREE.MeshStandardMaterial({ map: lTex, roughness: 0.5 }));
+
+    const cc = document.createElement('canvas');
+    cc.width = 128;
+    cc.height = 128;
+    const cctx = cc.getContext('2d');
+    if (cctx) {
+      cctx.fillStyle = '#332b20';
+      cctx.beginPath();
+      cctx.arc(64, 64, 60, 0, Math.PI * 2);
+      cctx.fill();
+      cctx.strokeStyle = '#d8b25c';
+      cctx.lineWidth = 7;
+      cctx.stroke();
+      cctx.fillStyle = '#f0cf7b';
+      cctx.font = 'bold 62px "Noto Serif TC", serif';
+      cctx.textAlign = 'center';
+      cctx.textBaseline = 'middle';
+      cctx.fillText('榮', 64, 68);
+    }
+    const cTex = new THREE.CanvasTexture(cc);
+    cTex.colorSpace = THREE.SRGBColorSpace;
+    crestMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        map: cTex,
+        emissive: new THREE.Color('#ffd37a'),
+        emissiveMap: cTex,
+        emissiveIntensity: 0.25,
+        roughness: 0.4,
+      })
+    );
   }
 
-  // 2F–5F Main 20m Art Deco Commercial Volume (warm Beitou ochre tile + crisp white horizontal bands)
-  addBox(kiku, track, 24.4, 16.4, 22.4, 0, 12.6, 0, ochreWalls);
+  // 1F Recessed Department Store Arcade + Ceramic Tile Slab + Showcase Display Windows
+  // Located on NW corner: public street arcades face SOUTH (+Z, Hengyang Rd) & EAST (+X, Bo'ai Rd)!
+  addBox(kiku, track, 24.4, 0.14, 22.4, 0, 0.07, 0, mats.sidewalkStone);
+  addBox(kiku, track, 19.6, 4.5, 17.8, -1.6, 2.25, -1.5, baseDarkMat);
+  addBox(kiku, track, 19.9, 3.0, 14.8, -1.4, 1.9, -1.3, mats.windowWarmNight);
+  addBox(kiku, track, 16.4, 3.0, 18.1, -1.4, 1.9, -1.3, mats.windowWarmNight);
+  // Rectangular 1F RC arcade piers along SOUTH (+Z = +10.75) & EAST (+X = +11.75) (matches 1942 photo — square RC piers!)
+  for (let x = -11.4; x <= 7.8; x += 3.84) {
+    addBox(kiku, track, 0.88, 4.6, 0.92, x, 2.3, 10.75, mats.pbr.washedTerrazzo);
+    addBox(kiku, track, 0.98, 0.72, 1.02, x, 0.36, 10.75, baseDarkMat);
+  }
+  for (let z = -10.4; z <= 6.8; z += 3.44) {
+    addBox(kiku, track, 0.92, 4.6, 0.88, 11.75, 2.3, z, mats.pbr.washedTerrazzo);
+    addBox(kiku, track, 1.02, 0.72, 0.98, 11.75, 0.36, z, baseDarkMat);
+  }
+
+  // 2F–5F Main 20.5m Commercial Volume (warm Beitou ochre tile + horizontal cream stone stringcourses)
+  addBox(kiku, track, 24.4, 16.4, 22.4, 0, 12.7, 0, ochreWalls);
   for (let f = 0; f < 4; f++) {
-    const fy = 6.2 + f * 3.8;
-    // Continuous recessed commercial ribbon windows on all 4 faces
-    addBox(kiku, track, 24.75, 1.95, 18.2, 0, fy, 0, mats.windowWarmNight);
-    addBox(kiku, track, 20.2, 1.95, 22.75, 0, fy, 0, mats.windowWarmNight);
-    // Crisp horizontal Art Deco cream stone lintel/spandrel stringcourse
-    addBox(kiku, track, 25.0, 0.36, 23.0, 0, fy - 1.15, 0, mats.pbr.whiteStoneBand);
+    const fy = 6.4 + f * 3.8;
+    // Crisp projecting Art Deco cream stone lintel/spandrel stringcourse
+    addBox(kiku, track, 25.0, 0.34, 23.0, 0, fy - 1.2, 0, mats.pbr.whiteStoneBand);
+    // Individual recessed multi-pane window bays along South (+Z) and North (-Z)
+    for (let bx = -9.6; bx <= 6.4; bx += 3.2) {
+      addBox(kiku, track, 2.05, 2.15, 0.2, bx, fy, 11.22, frameDarkMat);
+      addBox(kiku, track, 1.82, 1.92, 0.24, bx, fy, 11.24, mats.windowWarmNight);
+      addBox(kiku, track, 0.08, 1.96, 0.28, bx, fy, 11.26, frameDarkMat);
+      addBox(kiku, track, 1.9, 1.9, 0.22, bx, fy, -11.22, mats.windowDay);
+    }
+    // Individual recessed multi-pane window bays along East (+X, Bo'ai Rd) and West (-X)
+    for (let bz = -8.8; bz <= 5.2; bz += 3.5) {
+      addBox(kiku, track, 0.2, 2.15, 2.15, 12.22, fy, bz, frameDarkMat);
+      addBox(kiku, track, 0.24, 1.92, 1.92, 12.24, fy, bz, mats.windowWarmNight);
+      addBox(kiku, track, 0.28, 1.96, 0.08, 12.26, fy, bz, frameDarkMat);
+      addBox(kiku, track, 0.22, 1.9, 1.9, -12.22, fy, bz, mats.windowDay);
+    }
   }
-  // Vertical Art Deco corner & bay pilasters giving authentic 1932 vertical rhythm
-  for (const px of [-11.8, -5.8, 0, 5.8, 11.8]) {
-    addBox(kiku, track, 0.85, 16.8, 22.9, px, 12.8, 0, mats.pbr.whiteStoneBand);
+  // Vertical corner & bay pilasters giving authentic 1932 rhythm
+  for (const px of [-11.8, -8.0, -4.8, -1.6, 1.6, 4.8, 8.0]) {
+    addBox(kiku, track, 0.52, 16.6, 0.35, px, 12.8, 11.24, mats.pbr.washedTerrazzo);
   }
-  // 5F Cantilevered Art Deco Cornice & Stepped Terrace Parapet
-  addBox(kiku, track, 25.6, 0.95, 23.6, 0, 21.1, 0, mats.pbr.whiteStoneBand);
+  for (const pz of [-10.6, -7.0, -3.5, 0.0, 3.5, 7.0]) {
+    addBox(kiku, track, 0.35, 16.6, 0.52, 12.24, 12.8, pz, mats.pbr.washedTerrazzo);
+  }
+  // 5F Cantilevered Art Deco Cornice & Terrace Parapet
+  addBox(kiku, track, 25.8, 0.95, 23.8, 0, 21.2, 0, mats.pbr.whiteStoneBand);
+  addBox(kiku, track, 24.8, 0.72, 22.8, 0, 22.0, 0, mats.pbr.washedTerrazzo);
 
-  // Chamfered NW Corner Grand Entrance Shaft (facing Hengyang × Bo'ai intersection!)
+  // CHAMFERED SOUTHEAST CORNER GRAND ENTRANCE SHAFT (facing Bo'ai × Hengyang intersection = +X, +Z!)
   const cornerBay = new THREE.Group();
-  cornerBay.position.set(-10.8, 0, -9.8);
-  cornerBay.rotation.y = Math.PI / 4;
-  addBox(cornerBay, track, 6.2, 23.8, 3.6, 0, 11.9, 0, mats.pbr.whiteStoneBand);
-  addBox(cornerBay, track, 3.4, 15.8, 3.9, 0, 13.0, 0, mats.windowWarmNight);
+  cornerBay.position.set(10.85, 0, 9.95);
+  cornerBay.rotation.y = Math.PI / 4; // Local +Z points directly SE (+X, +Z)!
+  addBox(cornerBay, track, 7.2, 22.4, 4.6, 0, 11.2, 0, mats.pbr.washedTerrazzo);
+  // 1F Grand Entrance opening + `行商元菊` gold-on-black lintel plaque!
+  addBox(cornerBay, track, 4.6, 3.2, 0.32, 0, 1.75, 2.28, mats.windowWarmNight);
+  addBox(cornerBay, track, 5.2, 0.85, 0.2, 0, 3.85, 2.36, lintelMat);
+  // 2F–5F triple-band chamfer windows
+  for (let f = 0; f < 4; f++) {
+    const fy = 6.4 + f * 3.8;
+    addBox(cornerBay, track, 4.4, 2.15, 0.25, 0, fy, 2.28, frameDarkMat);
+    addBox(cornerBay, track, 4.1, 1.9, 0.3, 0, fy, 2.3, mats.windowWarmNight);
+    addBox(cornerBay, track, 0.14, 1.95, 0.34, -1.35, fy, 2.32, frameDarkMat);
+    addBox(cornerBay, track, 0.14, 1.95, 0.34, 1.35, fy, 2.32, frameDarkMat);
+    addBox(cornerBay, track, 7.5, 0.34, 4.85, 0, fy - 1.2, 0, mats.pbr.whiteStoneBand);
+  }
+  // Stepped corner parapet crown
+  addBox(cornerBay, track, 7.8, 0.85, 5.0, 0, 21.3, 0, mats.pbr.whiteStoneBand);
   kiku.add(cornerBay);
 
-  // 6F Setback Restaurant Level + Iconic 7F "Seven Heavens" Glazed Rooftop Observation Tower!
-  addBox(kiku, track, 17.6, 4.0, 15.6, 1.5, 23.4, 1.2, ochreWalls);
-  addBox(kiku, track, 18.1, 1.85, 13.2, 1.5, 23.5, 1.2, mats.windowWarmNight);
-  addBox(kiku, track, 18.4, 0.65, 16.4, 1.5, 25.6, 1.2, mats.pbr.whiteStoneBand);
+  // 6F Setback Glazed Sky Dining Gallery (菊元食堂 — continuous wraparound glazing!)
+  addBox(kiku, track, 18.4, 3.8, 16.4, -0.8, 23.9, -0.8, ochreWalls);
+  addBox(kiku, track, 18.9, 2.05, 13.8, -0.8, 24.0, -0.8, mats.windowWarmNight);
+  addBox(kiku, track, 15.8, 2.05, 16.9, -0.8, 24.0, -0.8, mats.windowWarmNight);
+  addBox(kiku, track, 19.2, 0.65, 17.2, -0.8, 26.0, -0.8, mats.pbr.whiteStoneBand);
 
-  // 7F Iconic Crown Penthouse & Flagpole (reaching 33m!)
-  addBox(kiku, track, 10.6, 4.4, 10.6, -2.5, 28.0, -2.0, mats.pbr.washedTerrazzo);
-  addBox(kiku, track, 11.0, 2.2, 8.2, -2.5, 28.1, -2.0, mats.windowWarmNight);
-  addBox(kiku, track, 8.2, 2.2, 11.0, -2.5, 28.1, -2.0, mats.windowWarmNight);
-  addBox(kiku, track, 11.4, 0.6, 11.4, -2.5, 30.4, -2.0, mats.pbr.whiteStoneBand);
-  const mast = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.16, 5.2, 8)), mats.darkIron);
-  mast.position.set(-2.5, 33.2, -2.0);
-  kiku.add(mast);
+  // 7F Iconic Crown Penthouse (`七重天`) + Circular `榮` Crest Medallion Facing SE + Flagpole (reaching 34m!)
+  const crown = new THREE.Group();
+  crown.position.set(2.4, 26.3, 2.0);
+  addBox(crown, track, 10.6, 4.2, 10.6, 0, 2.1, 0, mats.pbr.washedTerrazzo);
+  addBox(crown, track, 11.0, 2.1, 8.0, 0, 2.2, 0, mats.windowWarmNight);
+  addBox(crown, track, 8.0, 2.1, 11.0, 0, 2.2, 0, mats.windowWarmNight);
+  addBox(crown, track, 11.4, 0.6, 11.4, 0, 4.4, 0, mats.pbr.whiteStoneBand);
+  // Circular golden-bronze `榮` medallion proudly mounted atop SE corner of 7F crown (verified in 1942 photo & 2024 model!)
+  const crestHolder = new THREE.Group();
+  crestHolder.position.set(5.1, 5.8, 5.1);
+  crestHolder.rotation.y = Math.PI / 4;
+  const crestPed = addBox(crestHolder, track, 2.6, 1.2, 0.8, 0, -1.2, -0.1, mats.pbr.washedTerrazzo);
+  void crestPed;
+  const crestRing = new THREE.Mesh(track(new THREE.CylinderGeometry(1.95, 1.95, 0.36, 20)), bronzeEmblemMat);
+  crestRing.rotation.x = Math.PI / 2;
+  crestHolder.add(crestRing);
+  const crestDisc = new THREE.Mesh(track(new THREE.CylinderGeometry(1.62, 1.62, 0.42, 20)), crestMat);
+  crestDisc.rotation.x = Math.PI / 2;
+  crestHolder.add(crestDisc);
+  crown.add(crestHolder);
+  const mast = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.16, 5.4, 8)), mats.darkIron);
+  mast.position.set(0, 7.2, 0);
+  crown.add(mast);
+  kiku.add(crown);
 
   return kiku;
 }

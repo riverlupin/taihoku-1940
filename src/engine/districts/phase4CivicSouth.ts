@@ -1013,8 +1013,9 @@ export function buildTaipeiNewParkDetailed(
   );
 
   // Park Lawn Base + Crushed-Gravel Axial, Diagonal & Circular Strolling Paths
-  addBox(park, track, 226, 0.2, 222, 0, 0.1, 0, mats.parkGrass);
-  addBox(park, track, 220, 0.26, 7.5, 0, 0.13, 0, gravelMat);
+  // West edge aligned cleanly to x = -286 (behind New Park West Gate granite pillars, never intruding onto Huaining St!)
+  addBox(park, track, 206, 0.2, 222, 10, 0.1, 0, mats.parkGrass);
+  addBox(park, track, 200, 0.26, 7.5, 10, 0.13, 0, gravelMat);
   addBox(park, track, 7.5, 0.26, 216, 0, 0.13, 0, gravelMat);
   const ringPath = new THREE.Mesh(track(new THREE.RingGeometry(24, 30, 32)), gravelMat);
   ringPath.rotation.x = -Math.PI / 2;

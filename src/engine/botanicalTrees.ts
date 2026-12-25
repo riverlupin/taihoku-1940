@@ -273,45 +273,106 @@ export function buildBotanicalStreetTrees(): BotanicalTreesResult {
     }
   }
 
-  // 3. West San-sen-dō (中華路一段) & South Ceremonial Boulevard (凱達格蘭大道 / 寶慶路)
-  for (let z = 140; z <= 860; z += 18) {
+  // 3. West San-sen-dō (中華路一段 — Railside Camphor + Poinciana Windbreak Corridor)
+  for (let z = 140; z <= 860; z += 16) {
     const x = -740 - ((z - 120) / 800) * 90;
-    (Math.floor(z / 18) % 2 === 0 ? camphors : poincianas).push({
+    (Math.floor(z / 16) % 2 === 0 ? camphors : poincianas).push({
       x: x + 18,
       z,
-      scale: 0.92 + rand() * 0.2,
+      scale: 0.94 + rand() * 0.22,
       rotY: rand() * Math.PI * 2,
     });
   }
-  for (let x = -460; x <= 340; x += 18) {
-    const z = 858;
-    for (const side of [-14, 14]) {
-      (Math.abs(Math.floor(x / 18)) % 3 === 0 ? poincianas : royalPalms).push({
+
+  // 4. South Ceremonial Boulevard (凱達格蘭大道) & Governor-General Forecourt Framing
+  // Strictly keeps central axial corridor (z = 858, width ±13m) 100% open to showcase the 60m Governor-General Tower!
+  for (let x = -380; x <= 360; x += 15) {
+    const z = 859.5;
+    for (const side of [-14.2, 14.2]) {
+      royalPalms.push({
         x,
         z: z + side,
-        scale: 0.95 + rand() * 0.18,
+        scale: 0.98 + rand() * 0.16,
         rotY: rand() * Math.PI * 2,
       });
     }
+    if (Math.abs(Math.floor(x / 15)) % 2 === 0 && x > -340) {
+      for (const side of [-18.5, 18.5]) {
+        (x % 30 === 0 ? camphors : bischofias).push({
+          x,
+          z: z + side,
+          scale: 0.92 + rand() * 0.22,
+          rotY: rand() * Math.PI * 2,
+        });
+      }
+    }
+  }
+  // Framing specimen groves flanking the Governor-General Forecourt wings (never blocking the East portico!)
+  const govForecourtGroves: Array<[number, number, 'camphor' | 'bischofia' | 'palm']> = [
+    [-425, 796, 'bischofia'],
+    [-405, 804, 'camphor'],
+    [-425, 922, 'bischofia'],
+    [-405, 914, 'camphor'],
+    [-448, 792, 'palm'],
+    [-448, 926, 'palm'],
+  ];
+  for (const [gx, gz, sp] of govForecourtGroves) {
+    const item = { x: gx, z: gz, scale: 1.05 + rand() * 0.18, rotY: rand() * Math.PI * 2 };
+    if (sp === 'palm') royalPalms.push(item);
+    else if (sp === 'camphor') camphors.push(item);
+    else bischofias.push(item);
   }
 
-  // 4. Taipei New Park (臺北新公園) Perimeter & Museum Forecourt Groves (Bischofia + Poinciana + Palms)
+  // 5. Taipei New Park (臺北新公園 — Rich Multi-Layer Subtropical Grove Framing Museum, Bandstand, Lotus Pond & Sakaemachi West Gate!)
   const parkRing: Array<[number, number, 'palm' | 'bischofia' | 'poinciana' | 'camphor']> = [
-    [-255, 595, 'palm'],
-    [-232, 595, 'palm'],
-    [-170, 595, 'palm'],
-    [-148, 595, 'palm'],
-    [-272, 645, 'bischofia'],
-    [-272, 705, 'camphor'],
-    [-272, 765, 'poinciana'],
-    [-112, 645, 'bischofia'],
-    [-112, 705, 'camphor'],
-    [-112, 765, 'poinciana'],
-    [-238, 668, 'bischofia'],
-    [-156, 682, 'poinciana'],
-    [-225, 748, 'camphor'],
-    [-162, 754, 'bischofia'],
-    [-198, 785, 'poinciana'],
+    // Museum Forecourt Royal Palm Avenue
+    [-258, 594, 'palm'],
+    [-236, 594, 'palm'],
+    [-214, 594, 'palm'],
+    [-186, 594, 'palm'],
+    [-164, 594, 'palm'],
+    [-142, 594, 'palm'],
+    // West Perimeter facing Huaining St & Sakaemachi West Gate (visible directly from East Sakaemachi!)
+    [-276, 598, 'bischofia'],
+    [-276, 624, 'camphor'],
+    [-276, 646, 'bischofia'],
+    [-276, 676, 'poinciana'],
+    [-276, 706, 'camphor'],
+    [-276, 738, 'bischofia'],
+    [-276, 768, 'poinciana'],
+    [-276, 796, 'camphor'],
+    // East Perimeter facing Gongyuan Rd
+    [-108, 608, 'camphor'],
+    [-108, 642, 'bischofia'],
+    [-108, 676, 'poinciana'],
+    [-108, 708, 'camphor'],
+    [-108, 742, 'bischofia'],
+    [-108, 774, 'poinciana'],
+    // South Perimeter bordering Ketagalan Blvd / Broadcasting Bureau
+    [-250, 814, 'bischofia'],
+    [-220, 814, 'camphor'],
+    [-188, 814, 'poinciana'],
+    [-156, 814, 'bischofia'],
+    // Inner Park Groves (clear of Museum, Kodama Statue, Lotus Pond & Amphitheater Stage!)
+    [-246, 632, 'bischofia'],
+    [-226, 650, 'camphor'],
+    [-254, 686, 'poinciana'],
+    [-242, 748, 'camphor'],
+    [-222, 776, 'bischofia'],
+    [-168, 628, 'camphor'],
+    [-146, 652, 'bischofia'],
+    [-132, 684, 'poinciana'],
+    [-156, 718, 'bischofia'],
+    [-140, 754, 'camphor'],
+    [-176, 766, 'poinciana'],
+    [-204, 788, 'bischofia'],
+    [-212, 620, 'palm'],
+    [-182, 620, 'palm'],
+    // Civic Plaza Specimen Accents (Taihoku Public Hall forecourt & Taipei Post Office corner — keeping Sakaemachi arcades tree-free!)
+    [-695, 514, 'bischofia'],
+    [-695, 554, 'camphor'],
+    [-556, 64, 'camphor'],
+    [-604, 62, 'bischofia'],
   ];
   for (const [px, pz, sp] of parkRing) {
     const item = { x: px, z: pz, scale: 1.05 + rand() * 0.25, rotY: rand() * Math.PI * 2 };
@@ -352,16 +413,26 @@ export function buildBotanicalStreetTrees(): BotanicalTreesResult {
       })
     );
 
-    const frondsPerPalm = 8;
+    const frondsPerPalm = 10;
     const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, royalPalms.length);
     const shaftInst = new THREE.InstancedMesh(shaftGeo, shaftMat, royalPalms.length);
     const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, royalPalms.length * frondsPerPalm);
+    // Shared Infrastructure v5.3: Granite curb tree-pit collars grounding every Royal Palm trunk
+    const pitGeo = trackGeo(new THREE.BoxGeometry(1.55, 0.16, 1.55));
+    const pitMat = trackMat(new THREE.MeshStandardMaterial({ color: '#7a756b', roughness: 0.88 }));
+    const pitInst = new THREE.InstancedMesh(pitGeo, pitMat, royalPalms.length);
     trunkInst.castShadow = true;
     trunkInst.receiveShadow = true;
     frondInst.castShadow = true;
 
     let fIdx = 0;
     royalPalms.forEach((t, i) => {
+      dummy.position.set(t.x, 0.08, t.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      pitInst.setMatrixAt(i, dummy.matrix);
+
       dummy.position.set(t.x, 0, t.z);
       dummy.rotation.set(0, t.rotY, 0);
       dummy.scale.set(t.scale, t.scale, t.scale);
@@ -376,21 +447,21 @@ export function buildBotanicalStreetTrees(): BotanicalTreesResult {
 
       const crownY = 12.25 * t.scale;
       for (let f = 0; f < frondsPerPalm; f++) {
-        const tier = f % 2 === 0 ? 0.14 : -0.22;
-        const yaw = t.rotY + (f / frondsPerPalm) * Math.PI * 2 + (f % 2) * 0.2;
+        const tier = f % 3 === 0 ? 0.22 : f % 3 === 1 ? -0.04 : -0.28;
+        const yaw = t.rotY + (f / frondsPerPalm) * Math.PI * 2 + (f % 2) * 0.18;
         dummy.position.set(t.x, crownY, t.z);
         dummy.rotation.set(tier, yaw, 0);
-        dummy.scale.set(t.scale, t.scale, t.scale * (0.92 + (f % 3) * 0.08));
+        dummy.scale.set(t.scale, t.scale, t.scale * (0.9 + (f % 3) * 0.09));
         dummy.updateMatrix();
         frondInst.setMatrixAt(fIdx, dummy.matrix);
 
-        color.setHSL(0.28 + (rand() - 0.5) * 0.03, 0.22, 0.92 + (rand() - 0.5) * 0.12);
+        color.setHSL(0.28 + (rand() - 0.5) * 0.03, 0.25, 0.88 + (rand() - 0.5) * 0.14);
         frondInst.setColorAt(fIdx, color);
         fIdx++;
       }
     });
 
-    for (const inst of [trunkInst, shaftInst, frondInst]) {
+    for (const inst of [pitInst, trunkInst, shaftInst, frondInst]) {
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       inst.computeBoundingSphere();
@@ -457,7 +528,10 @@ export function buildBotanicalStreetTrees(): BotanicalTreesResult {
       canopyMat,
       placements.length * opts.clusterCount
     );
-    const leafCards = new THREE.InstancedMesh(cardGeo, cardMat, placements.length * 3);
+    const leafCards = new THREE.InstancedMesh(cardGeo, cardMat, placements.length * 4);
+    const treePitGeo = trackGeo(new THREE.BoxGeometry(1.75, 0.14, 1.75));
+    const treePitMat = trackMat(new THREE.MeshStandardMaterial({ color: '#645f57', roughness: 0.9 }));
+    const treePits = new THREE.InstancedMesh(treePitGeo, treePitMat, placements.length);
 
     trunks.castShadow = true;
     canopies.castShadow = true;
@@ -468,6 +542,12 @@ export function buildBotanicalStreetTrees(): BotanicalTreesResult {
     let lIdx = 0;
 
     placements.forEach((t, i) => {
+      dummy.position.set(t.x, 0.07, t.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      treePits.setMatrixAt(i, dummy.matrix);
+
       const h = opts.trunkH * t.scale;
       dummy.position.set(t.x, h / 2, t.z);
       dummy.rotation.set(0, t.rotY, 0);
@@ -515,18 +595,18 @@ export function buildBotanicalStreetTrees(): BotanicalTreesResult {
         cIdx++;
       }
 
-      // Crossed alpha-cutout leaf cards around outer rim for feathery canopy breakup
-      for (let l = 0; l < 3; l++) {
-        const la = t.rotY + (l / 3) * Math.PI;
-        dummy.position.set(t.x, h + opts.canopyR * 0.55 * t.scale, t.z);
+      // Crossed alpha-cutout leaf cards around outer rim for feathery canopy breakup (4 cards per crown!)
+      for (let l = 0; l < 4; l++) {
+        const la = t.rotY + (l / 4) * Math.PI;
+        dummy.position.set(t.x, h + opts.canopyR * (0.48 + (l % 2) * 0.14) * t.scale, t.z);
         dummy.rotation.set(0, la, 0);
-        dummy.scale.set(t.scale * 1.28, t.scale * 1.05, t.scale * 1.28);
+        dummy.scale.set(t.scale * 1.32, t.scale * 1.08, t.scale * 1.32);
         dummy.updateMatrix();
         leafCards.setMatrixAt(lIdx++, dummy.matrix);
       }
     });
 
-    for (const inst of [trunks, branches, canopies, leafCards]) {
+    for (const inst of [treePits, trunks, branches, canopies, leafCards]) {
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       inst.computeBoundingSphere();

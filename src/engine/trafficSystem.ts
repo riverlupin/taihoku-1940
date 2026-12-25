@@ -223,19 +223,23 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
   // Helper: Refined 1935 Round-Nose Taipei Municipal Bus (市營巴士 — Curved Roof, Rounded Bonnet, Crisp Front & Side Route Plaques)
   function createMunicipalBus(routeNo: string): THREE.Group {
     const bus = new THREE.Group();
-    // Dark olive-green lower body + flared wheel fenders + front chrome bumper
+    // Dark olive-green lower body + mid-body cream beltline trim + flared wheel fenders + front chrome bumper
     const chassis = new THREE.Mesh(track(new THREE.BoxGeometry(2.42, 1.22, 7.6)), mats.pbr.busGreen);
     chassis.position.set(0, 1.04, -0.5);
     bus.add(chassis);
-    const frontBumper = new THREE.Mesh(track(new THREE.BoxGeometry(2.36, 0.2, 0.22)), mats.railSteel);
-    frontBumper.position.set(0, 0.56, 4.86);
+    // Authentic 1935 Municipal Bus cream waist beltline stripe (matches wm_hommachi_itchome_1920s.jpg!)
+    const beltStripe = new THREE.Mesh(track(new THREE.BoxGeometry(2.48, 0.14, 7.65)), mats.busCream);
+    beltStripe.position.set(0, 1.62, -0.5);
+    bus.add(beltStripe);
+    const frontBumper = new THREE.Mesh(track(new THREE.BoxGeometry(2.38, 0.18, 0.24)), mats.railSteel);
+    frontBumper.position.set(0, 0.56, 4.9);
     bus.add(frontBumper);
-    // Cream upper passenger cabin + recessed continuous window band
-    const cabin = new THREE.Mesh(track(new THREE.BoxGeometry(2.32, 1.18, 6.9)), mats.busCream);
+    // Cream upper passenger cabin + recessed continuous window band + individual window mullions!
+    const cabin = new THREE.Mesh(track(new THREE.BoxGeometry(2.34, 1.18, 6.9)), mats.busCream);
     cabin.position.set(0, 2.24, -0.75);
     bus.add(cabin);
-    // Period curved/rounded crown roof (not a flat box!)
-    const roofBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 0.2, 6.95)), mats.pbr.arcadeConcrete);
+    // Period curved/rounded crown roof + 3 roof ventilator cowls
+    const roofBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.32, 0.2, 6.95)), mats.pbr.arcadeConcrete);
     roofBase.position.set(0, 2.9, -0.75);
     bus.add(roofBase);
     const roofCrown = new THREE.Mesh(track(new THREE.CylinderGeometry(1.06, 1.15, 6.85, 10)), mats.pbr.arcadeConcrete);
@@ -243,8 +247,13 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
     roofCrown.scale.set(1.0, 1.0, 0.28);
     roofCrown.position.set(0, 2.96, -0.75);
     bus.add(roofCrown);
-    // Rounded 1930s engine nose/bonnet + vertical radiator grille
-    const hood = new THREE.Mesh(track(new THREE.BoxGeometry(1.68, 0.98, 1.85)), mats.pbr.busGreen);
+    for (const vz of [-2.6, -0.6, 1.2]) {
+      const vent = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.22, 0.16, 8)), mats.darkIron);
+      vent.position.set(0, 3.22, vz);
+      bus.add(vent);
+    }
+    // Rounded 1930s engine nose/bonnet + curved front wheel mudguards + vertical radiator grille
+    const hood = new THREE.Mesh(track(new THREE.BoxGeometry(1.66, 0.98, 1.85)), mats.pbr.busGreen);
     hood.position.set(0, 0.98, 3.85);
     bus.add(hood);
     const hoodTop = new THREE.Mesh(track(new THREE.CylinderGeometry(0.82, 0.84, 1.82, 10)), mats.pbr.busGreen);
@@ -252,15 +261,29 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
     hoodTop.scale.set(1.0, 1.0, 0.35);
     hoodTop.position.set(0, 1.46, 3.84);
     bus.add(hoodTop);
+    for (const fx of [-1.05, 1.05]) {
+      const fender = new THREE.Mesh(track(new THREE.CylinderGeometry(0.56, 0.56, 0.42, 10, 1, false, 0, Math.PI)), mats.darkIron);
+      fender.rotation.z = Math.PI / 2;
+      fender.position.set(fx, 0.56, 3.25);
+      bus.add(fender);
+    }
     const radiator = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.86, 0.14)), mats.railSteel);
     radiator.position.set(0, 1.0, 4.78);
     bus.add(radiator);
     const winSide = new THREE.Mesh(track(new THREE.BoxGeometry(2.38, 0.68, 6.2)), mats.windowWarmNight);
     winSide.position.set(0, 2.26, -0.75);
     bus.add(winSide);
+    for (let mz = -3.4; mz <= 2.0; mz += 1.08) {
+      const mull = new THREE.Mesh(track(new THREE.BoxGeometry(2.42, 0.72, 0.1)), mats.busCream);
+      mull.position.set(0, 2.26, mz);
+      bus.add(mull);
+    }
     const windshield = new THREE.Mesh(track(new THREE.BoxGeometry(2.05, 0.68, 0.14)), mats.windowDay);
     windshield.position.set(0, 2.26, 2.72);
     bus.add(windshield);
+    const wsCenter = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.72, 0.18)), mats.busCream);
+    wsCenter.position.set(0, 2.26, 2.73);
+    bus.add(wsCenter);
 
     // Crisp Front & Side destination route number plaques (市營 10, 1, 2, 3, 4, 8)
     const plaqueMat = createRoutePlaqueMaterial(routeNo);
@@ -288,76 +311,151 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
     return bus;
   }
 
-  // Helper: 1930s Vintage Sedan / Cargo Truck
+  // Helper: Refined 1930s Vintage Sedan / Cargo Truck (curved fenders, fastback cabin, chrome grille, timber truck bed!)
   function createVintageVehicle(isTruck: boolean): THREE.Group {
     const v = new THREE.Group();
     const mat = isTruck ? truckOliveMat : sedanBlackMat;
     const body = new THREE.Mesh(
-      track(new THREE.BoxGeometry(1.85, 0.92, isTruck ? 5.2 : 4.3)),
+      track(new THREE.BoxGeometry(1.76, 0.82, isTruck ? 5.2 : 4.35)),
       mat
     );
-    body.position.set(0, 0.85, 0);
+    body.position.set(0, 0.84, 0);
     v.add(body);
+    // Rounded hood crown + front radiator grille & bumper
+    const bonnetTop = new THREE.Mesh(track(new THREE.CylinderGeometry(0.68, 0.72, 1.65, 8)), mat);
+    bonnetTop.rotation.x = Math.PI / 2;
+    bonnetTop.scale.set(1.0, 1.0, 0.35);
+    bonnetTop.position.set(0, 1.24, isTruck ? 1.75 : 1.32);
+    v.add(bonnetTop);
+    const grille = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.68, 0.12)), mats.railSteel);
+    grille.position.set(0, 0.86, isTruck ? 2.62 : 2.2);
+    v.add(grille);
+    const bumper = new THREE.Mesh(track(new THREE.BoxGeometry(1.88, 0.14, 0.16)), mats.railSteel);
+    bumper.position.set(0, 0.48, isTruck ? 2.68 : 2.28);
+    v.add(bumper);
+    // Passenger cab w/ recessed glass & curved roof crown
     const cab = new THREE.Mesh(
-      track(new THREE.BoxGeometry(1.65, 0.85, isTruck ? 1.8 : 2.1)),
-      isTruck ? truckOliveMat : sedanBlackMat
+      track(new THREE.BoxGeometry(1.62, 0.8, isTruck ? 1.72 : 2.15)),
+      mat
     );
-    cab.position.set(0, 1.65, isTruck ? 0.9 : -0.3);
+    cab.position.set(0, 1.56, isTruck ? 0.88 : -0.35);
     v.add(cab);
+    const cabRoof = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.76, 0.82, isTruck ? 1.72 : 2.15, 8)),
+      mat
+    );
+    cabRoof.rotation.x = Math.PI / 2;
+    cabRoof.scale.set(1.0, 1.0, 0.28);
+    cabRoof.position.set(0, 1.96, isTruck ? 0.88 : -0.35);
+    v.add(cabRoof);
+    const cabWin = new THREE.Mesh(
+      track(new THREE.BoxGeometry(1.66, 0.48, isTruck ? 1.25 : 1.68)),
+      mats.windowDay
+    );
+    cabWin.position.set(0, 1.58, isTruck ? 0.88 : -0.35);
+    v.add(cabWin);
     if (isTruck) {
-      const bed = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 1.2, 2.8)), woodCartMat);
-      bed.position.set(0, 1.65, -1.2);
+      const bed = new THREE.Mesh(track(new THREE.BoxGeometry(1.94, 1.12, 2.85)), woodCartMat);
+      bed.position.set(0, 1.56, -1.22);
       v.add(bed);
+    } else {
+      // Rear spare tire mounted on sedan tail
+      const spare = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 10)), mats.darkIron);
+      spare.rotation.x = Math.PI / 2;
+      spare.position.set(0, 0.96, -2.24);
+      v.add(spare);
     }
-    const wGeo = track(new THREE.CylinderGeometry(0.36, 0.36, 0.25, 8));
+    // Curved wheel arches & tires
+    const wGeo = track(new THREE.CylinderGeometry(0.37, 0.37, 0.25, 10));
     wGeo.rotateZ(Math.PI / 2);
-    for (const [wx, wz] of [[-0.92, 1.35], [0.92, 1.35], [-0.92, -1.35], [0.92, -1.35]]) {
+    const hubGeo = track(new THREE.CylinderGeometry(0.18, 0.18, 0.28, 8));
+    hubGeo.rotateZ(Math.PI / 2);
+    for (const [wx, wz] of [[-0.9, 1.38], [0.9, 1.38], [-0.9, -1.38], [0.9, -1.38]]) {
       const w = new THREE.Mesh(wGeo, mats.darkIron);
-      w.position.set(wx, 0.36, wz);
+      w.position.set(wx, 0.37, wz);
       v.add(w);
+      const hub = new THREE.Mesh(hubGeo, mats.railSteel);
+      hub.position.set(wx, 0.37, wz);
+      v.add(hub);
     }
-    for (const hx of [-0.55, 0.55]) {
+    for (const hx of [-0.58, 0.58]) {
       const hl = new THREE.Mesh(track(new THREE.SphereGeometry(0.12, 6, 6)), headlightMat);
-      hl.position.set(hx, 0.82, isTruck ? 2.62 : 2.18);
+      hl.position.set(hx, 0.88, isTruck ? 2.62 : 2.2);
       v.add(hl);
     }
     return v;
   }
 
-  // Helper: Rickshaw (人力車) or Wooden Two-Wheel Handcart (手拉貨車)
+  // Helper: Refined 1940 Rickshaw (人力車 — Curved Folding Black Canvas Hood, Thin Spoked Wheels, Curved Seat & Puller!) or Handcart
   function createRickshawOrCart(isHandcart: boolean): THREE.Group {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(
-      track(new THREE.BoxGeometry(1.1, isHandcart ? 0.72 : 0.9, isHandcart ? 1.85 : 1.35)),
-      isHandcart ? woodCartMat : mats.darkIron
-    );
-    body.position.set(0, isHandcart ? 0.78 : 0.88, -0.35);
-    g.add(body);
-    if (!isHandcart) {
-      const hood = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.75, 0.85)), mats.pbr.hinokiTimber);
-      hood.position.set(0, 1.62, -0.6);
-      g.add(hood);
+    if (isHandcart) {
+      // Wooden two-wheel handcart w/ slatted side rails
+      const deck = new THREE.Mesh(track(new THREE.BoxGeometry(1.12, 0.16, 1.88)), woodCartMat);
+      deck.position.set(0, 0.58, -0.35);
+      g.add(deck);
+      for (const sx of [-0.52, 0.52]) {
+        const rail = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.48, 1.82)), woodCartMat);
+        rail.position.set(sx, 0.88, -0.35);
+        g.add(rail);
+      }
+      const cargo = new THREE.Mesh(track(new THREE.BoxGeometry(0.88, 0.45, 1.25)), hatMat);
+      cargo.position.set(0, 0.86, -0.45);
+      g.add(cargo);
+    } else {
+      // Authentic 1940 Taihoku Rickshaw carriage: footwell + curved seat + folding arched black canvas hood!
+      const carriage = new THREE.Mesh(track(new THREE.BoxGeometry(0.96, 0.58, 1.12)), mats.darkIron);
+      carriage.position.set(0, 0.78, -0.32);
+      g.add(carriage);
+      const footRest = new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 0.12, 0.52)), mats.darkIron);
+      footRest.position.set(0, 0.48, 0.36);
+      g.add(footRest);
+      // Curved folding canvas hood (quarter-cylinder arch — replaces old wooden box!)
+      const hoodArch = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.62, 0.62, 1.04, 10, 1, false, -Math.PI * 0.15, Math.PI * 0.78)),
+        mats.darkIron
+      );
+      hoodArch.rotation.z = Math.PI / 2;
+      hoodArch.position.set(0, 1.28, -0.52);
+      g.add(hoodArch);
+      // Curved rear fender mudguards
+      for (const fx of [-0.56, 0.56]) {
+        const mud = new THREE.Mesh(track(new THREE.TorusGeometry(0.56, 0.04, 5, 10, Math.PI * 0.65)), mats.darkIron);
+        mud.rotation.y = Math.PI / 2;
+        mud.rotation.z = Math.PI * 0.18;
+        mud.position.set(fx, 0.54, -0.35);
+        g.add(mud);
+      }
     }
-    const wheelGeo = track(new THREE.TorusGeometry(0.48, 0.045, 5, 10));
+    // Thin large spoked rickshaw wheels (spokes + tire rim + axle)
+    const wheelGeo = track(new THREE.TorusGeometry(0.52, 0.036, 6, 14));
     wheelGeo.rotateY(Math.PI / 2);
+    const spokeGeo = track(new THREE.BoxGeometry(0.025, 0.98, 0.025));
     for (const wx of [-0.62, 0.62]) {
       const w = new THREE.Mesh(wheelGeo, mats.darkIron);
-      w.position.set(wx, 0.5, -0.35);
+      w.position.set(wx, 0.54, -0.35);
       g.add(w);
+      for (let sp = 0; sp < 3; sp++) {
+        const s = new THREE.Mesh(spokeGeo, mats.railSteel);
+        s.position.set(wx, 0.54, -0.35);
+        s.rotation.x = (sp / 3) * Math.PI;
+        g.add(s);
+      }
     }
     for (const sx of [-0.36, 0.36]) {
-      const shaft = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.06, 1.4)), woodCartMat);
-      shaft.position.set(sx, 0.88, 0.9);
+      const shaft = new THREE.Mesh(track(new THREE.CylinderGeometry(0.028, 0.035, 1.65, 6)), woodCartMat);
+      shaft.rotation.x = Math.PI / 2;
+      shaft.position.set(sx, 0.86, 0.88);
       g.add(shaft);
     }
-    const puller = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.22, 1.25, 6)), legMat);
-    puller.position.set(0, 0.72, 1.38);
+    const puller = new THREE.Mesh(track(new THREE.CylinderGeometry(0.17, 0.21, 1.24, 6)), legMat);
+    puller.position.set(0, 0.72, 1.42);
     g.add(puller);
-    const pHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.14, 6, 6)), skinMat);
-    pHead.position.set(0, 1.48, 1.38);
+    const pHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.13, 6, 6)), skinMat);
+    pHead.position.set(0, 1.48, 1.42);
     g.add(pHead);
-    const pHat = new THREE.Mesh(track(new THREE.ConeGeometry(0.38, 0.16, 8)), hatMat);
-    pHat.position.set(0, 1.62, 1.38);
+    const pHat = new THREE.Mesh(track(new THREE.ConeGeometry(0.38, 0.15, 8)), hatMat);
+    pHat.position.set(0, 1.62, 1.42);
     g.add(pHat);
     return g;
   }
@@ -909,9 +1007,10 @@ export function buildTrafficSystem(mats: MaterialLibrary): TrafficSystemResult {
       lane,
     });
   }
-  const bikeFrameGeo = track(new THREE.BoxGeometry(0.32, 0.72, 1.65));
-  const bikeRiderGeo = track(new THREE.CylinderGeometry(0.18, 0.22, 1.05, 6));
-  const bikeHeadGeo = track(new THREE.SphereGeometry(0.14, 6, 6));
+  // Slim period bicycle geometry (sleeker frame & wheels replacing old chunky solid box — zero extra draw calls!)
+  const bikeFrameGeo = track(new THREE.BoxGeometry(0.11, 0.64, 1.62));
+  const bikeRiderGeo = track(new THREE.CylinderGeometry(0.16, 0.2, 1.02, 6));
+  const bikeHeadGeo = track(new THREE.SphereGeometry(0.13, 6, 6));
   const bikeFrames = new THREE.InstancedMesh(bikeFrameGeo, mats.darkIron, bikeAgents.length);
   const bikeRiders = new THREE.InstancedMesh(bikeRiderGeo, clothMat, bikeAgents.length);
   const bikeHeads = new THREE.InstancedMesh(bikeHeadGeo, skinMat, bikeAgents.length);

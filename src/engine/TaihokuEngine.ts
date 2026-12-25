@@ -105,6 +105,10 @@ export class TaihokuEngine {
   private raycaster = new THREE.Raycaster();
   private pointerDownPos = { x: 0, y: 0 };
   private isPointerDown = false;
+  private keysDown = new Set<string>();
+  private readonly _walkFwd = new THREE.Vector3();
+  private readonly _walkRight = new THREE.Vector3();
+  private readonly _walkMove = new THREE.Vector3();
 
   // Scratch vectors (zero GC allocations inside render loop)
   private readonly _ndc = new THREE.Vector2();
@@ -244,9 +248,9 @@ export class TaihokuEngine {
     this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
 
-    // 3. Camera & OrbitControls
+    // 3. Camera & OrbitControls (v5.3: supports 1.6m pedestrian & arcade eye-level exploration without near clipping!)
     const aspect = (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight);
-    this.camera = new THREE.PerspectiveCamera(45, aspect, 1.5, 4200);
+    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.45, 4200);
     const initialBm = CAMERA_BOOKMARKS[0];
     this.camera.position.set(...initialBm.position);
 
@@ -254,8 +258,8 @@ export class TaihokuEngine {
     this.controls.target.set(...initialBm.target);
     this.controls.enableDamping = !this.isSoftwareGl;
     this.controls.dampingFactor = 0.06;
-    this.controls.maxPolarAngle = Math.PI * 0.485;
-    this.controls.minDistance = 24;
+    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.minDistance = 4.0;
     this.controls.maxDistance = 1480;
     this.controls.update();
 
@@ -290,11 +294,13 @@ export class TaihokuEngine {
     this.fillLight.position.set(360, 180, -260);
     this.scene.add(this.fillLight);
 
-    // 4 unshadowed warm night accent pools (calibrated to Station Plaza, Omotemachi, Sakaemachi, Prefectural Roundabout)
+    // 6 unshadowed warm night accent pools (Station Plaza, Omotemachi, Sakaemachi CQ×HY, Sakaemachi Mid, Kikumoto Bo'ai×HY, Prefectural Roundabout)
     const nightPools: Array<[number, number, number]> = [
       [-188, 28, 56],
       [-200, 26, 220],
-      [-460, 28, 610],
+      [-388, 16, 610],
+      [-462, 18, 610],
+      [-546, 20, 608],
       [235.4, 32, 221.0],
     ];
     for (const [nx, ny, nz] of nightPools) {
@@ -364,6 +370,8 @@ export class TaihokuEngine {
 
     // Bind events
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
     canvas.addEventListener('pointerdown', this.handlePointerDown);
     canvas.addEventListener('pointermove', this.handlePointerMove);
     canvas.addEventListener('pointerup', this.handlePointerUp);
@@ -507,6 +515,7 @@ export class TaihokuEngine {
     const nightFactor = this.currentLighting === 'night' ? 1.0 : this.currentLighting === 'dusk' ? 0.45 : 0.0;
     const blackout = getEraConfig(this.currentEra).wartimeDefenseTint;
     this.mats.setNightIllumination(nightFactor, blackout);
+    this.outerLandmarks.setNightIllumination(nightFactor, blackout);
     this.traffic.setNightHeadlights(nightFactor);
     const dim = 1 - blackout * 0.65;
     for (const pl of this.nightAccentLights) {
@@ -588,6 +597,19 @@ export class TaihokuEngine {
       durationMs: (this.isSoftwareGl ? Math.min(0.24, durationSec) : durationSec) * 1000,
     };
   }
+
+  private handleKeyDown = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
+      this.keysDown.add(k);
+    }
+  };
+
+  private handleKeyUp = (e: KeyboardEvent) => {
+    this.keysDown.delete(e.key.toLowerCase());
+  };
 
   private handleResize = () => {
     if (this.isDisposed) return;
@@ -754,6 +776,27 @@ export class TaihokuEngine {
       }
     }
 
+    // 1B. Smooth WASD / Arrow-Key pedestrian street-walking navigation (moves camera + orbit target together in XZ!)
+    if (this.keysDown.size > 0 && (!this.flight || !this.flight.active)) {
+      this.camera.getWorldDirection(this._walkFwd);
+      this._walkFwd.y = 0;
+      if (this._walkFwd.lengthSq() > 1e-6) {
+        this._walkFwd.normalize();
+        this._walkRight.set(-this._walkFwd.z, 0, this._walkFwd.x);
+        this._walkMove.set(0, 0, 0);
+        if (this.keysDown.has('w') || this.keysDown.has('arrowup')) this._walkMove.add(this._walkFwd);
+        if (this.keysDown.has('s') || this.keysDown.has('arrowdown')) this._walkMove.sub(this._walkFwd);
+        if (this.keysDown.has('d') || this.keysDown.has('arrowright')) this._walkMove.add(this._walkRight);
+        if (this.keysDown.has('a') || this.keysDown.has('arrowleft')) this._walkMove.sub(this._walkRight);
+        if (this._walkMove.lengthSq() > 0) {
+          const speed = this.keysDown.has('shift') ? 28.0 : 11.5;
+          this._walkMove.normalize().multiplyScalar(speed * dt);
+          this.camera.position.add(this._walkMove);
+          this.controls.target.add(this._walkMove);
+        }
+      }
+    }
+
     // 2. Gentle Roundhouse Turntable rotation, 1940s Left-Hand Traffic & 1945 Air Raid Smoke Plumes
     this.coreLandmarks.roundhouseTurntable.rotation.y = Math.sin(this.elapsedTotal * 0.14) * 0.55;
     this.traffic.update(dt, this.elapsedTotal);
@@ -822,6 +865,8 @@ export class TaihokuEngine {
     this.cancelWorker?.();
 
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('pointerdown', this.handlePointerDown);
     canvas.removeEventListener('pointermove', this.handlePointerMove);

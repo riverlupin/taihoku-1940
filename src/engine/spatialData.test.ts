@@ -82,13 +82,17 @@ test('era timeline switcher cleanly distinguishes 1938, 1940, and 1945 states', 
   assert.equal(getEraConfig('1945').postAirRaidDamage, true);
   assert.equal(getEraConfig('1945').label, '1945 大空襲慘況');
 
-  // Verify 表町通 (x = -200) is strictly unobstructed by Railway Hotel & Mitsui Bussan, and Kikumoto sits at SE corner
+  // Verify 表町通 (x = -200) is strictly unobstructed by Railway Hotel & Mitsui Bussan,
+  // and Kikumoto sits at historically verified NW corner of 榮町 × 京町 (OSM + 1942 Lee Huo-tseng photo + 2024 model)!
   const hotel = LANDMARKS.find((l) => l.id === 'Taiwan_Railway_Hotel');
   const mitsui = LANDMARKS.find((l) => l.id === 'Mitsui_Bussan_Building');
   const kikumoto = LANDMARKS.find((l) => l.id === 'Kikumoto_Dept_Store');
   assert.ok(hotel && hotel.x > -170, 'Taiwan Railway Hotel must sit strictly east of 表町通 (x = -200)');
   assert.ok(mitsui && mitsui.x > -180, 'Mitsui Bussan must sit strictly east of 表町通 at Guanqian × Xiangyang NE corner');
-  assert.ok(kikumoto && kikumoto.x > -530 && kikumoto.z > 620, 'Kikumoto Dept Store must sit at SE corner of 榮町 × 京町');
+  assert.ok(
+    kikumoto && kikumoto.x < -550 && kikumoto.z < 605,
+    'Kikumoto Dept Store must sit at verified NW corner of 榮町 × 京町 (x < -550, z < 605)'
+  );
 });
 
 test('Hermite camera easing stays smooth and bounded [0, 1]', () => {
@@ -268,4 +272,45 @@ test('v2.0 Upgrade: 5 modular shophouse archetypes, tightened secondary sidewalk
   const prefPortal = PHOTO_PORTALS.find((p) => p.id === 'portal_prefectural_hall');
   assert.ok(hotelPortal && osakaPortal && prefPortal);
   assert.ok(osakaPortal.cameraPos[0] > -332 && osakaPortal.cameraPos[2] < 134, 'Osaka Shosen portal must view NE chamfered corner');
+});
+
+test('v5.3 Sakaemachi Data-Driven District: A/B/C tier discipline, zero B/C signage, parcel clamp & road clearances', async () => {
+  const { SAKAEMACHI_MANIFEST } = await import('./districts/sakaemachiManifest');
+  const { clampToParcelBounds } = await import('./streetDistrictGenerator');
+  const { isOBBClearOfCorridors } = await import('./roadNetwork');
+
+  const tierA = SAKAEMACHI_MANIFEST.parcels.filter((p) => p.tier === 'A');
+  const tierB = SAKAEMACHI_MANIFEST.parcels.filter((p) => p.tier === 'B');
+  const tierC = SAKAEMACHI_MANIFEST.parcels.filter((p) => p.tier === 'C');
+
+  assert.ok(tierA.length >= 20, `Expected >=20 A-tier Sakaemachi parcels, got ${tierA.length}`);
+  assert.ok(tierB.length >= 7, `Expected >=7 B-tier Sakaemachi parcels, got ${tierB.length}`);
+  assert.ok(tierC.length >= 6, `Expected >=6 C-tier neutral placeholder parcels, got ${tierC.length}`);
+
+  // Strict anti-hallucination gate: ZERO signage allowed on B-tier or C-tier parcels!
+  for (const p of [...tierB, ...tierC]) {
+    assert.equal(p.horizontalSign, undefined, `B/C parcel ${p.id} must NOT fabricate horizontalSign`);
+    assert.equal(p.verticalSign, undefined, `B/C parcel ${p.id} must NOT fabricate verticalSign`);
+  }
+
+  // Parcel Bounds Clamp invariant
+  assert.equal(clampToParcelBounds(10, 2, 10, 0.5), 3.5);
+  assert.equal(clampToParcelBounds(-10, 2, 10, 0.5), -3.5);
+  assert.equal(clampToParcelBounds(1.2, 2, 10, 0.5), 1.2);
+
+  // Every Sakaemachi parcel & corrected NW Kikumoto must clear canonical roads with ZERO road intrusion!
+  const kikumoto = LANDMARKS.find((l) => l.id === 'Kikumoto_Dept_Store');
+  assert.ok(kikumoto);
+  assert.equal(
+    isOBBClearOfCorridors(kikumoto.x, kikumoto.z, 24.4, 22.4, 0, true, 0.1),
+    true,
+    `Corrected NW Kikumoto (${kikumoto.x}, ${kikumoto.z}) collides with road corridor`
+  );
+  for (const p of SAKAEMACHI_MANIFEST.parcels) {
+    assert.equal(
+      isOBBClearOfCorridors(p.x, p.z, p.width, p.depth, p.facingZ === -1 ? Math.PI : 0, true, 0.05),
+      true,
+      `Sakaemachi parcel ${p.id} (${p.x}, ${p.z}, ${p.width}x${p.depth}) collides with road corridor`
+    );
+  }
 });

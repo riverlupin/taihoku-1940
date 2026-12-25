@@ -182,7 +182,7 @@ export function buildModularShophouseSystem20(
 
     // Exclude hero heritage rows & major campus footprints
     if (x > -528 && x < -496 && z > 66 && z < 170) return false; // 京町改正古蹟街屋
-    if (x > -508 && x < -306 && z > 576 && z < 644) return false; // 榮町通精緻商號街屋群
+    if (x > -750 && x < -300 && z > 570 && z < 648) return false; // v5.3 榮町通整街區資料驅動實景群（懷寧街→西三線道全段）
     if (Math.hypot(x + 372.7, z - 154.9) < 30) return false; // 消防組詰所暨火見櫓
     if (Math.hypot(x - 308, z - 436) < 66) return false; // 北二女／立法院
     if (Math.hypot(x - 282, z - 588) < 36) return false; // 幸町教會／濟南教會

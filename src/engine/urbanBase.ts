@@ -285,6 +285,29 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
   cityDisk.updateMatrix();
   group.add(cityDisk);
 
+  const curbGraniteMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#7f7a71'),
+    roughness: 0.85,
+    metalness: 0.04,
+  });
+  const shrubHedgeMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#344b2e'),
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  const warningRedMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#b5332a'),
+    emissive: new THREE.Color('#d93829'),
+    emissiveIntensity: 0.35,
+    roughness: 0.35,
+  });
+  const crosswalkStoneMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#cbc4b6'),
+    roughness: 0.9,
+    metalness: 0.0,
+  });
+  localMaterials.push(curbGraniteMat, shrubHedgeMat, warningRedMat, crosswalkStoneMat);
+
   /**
    * Places a photo-textured road strip between two (x, z) points with raised stone sidewalks on both edges!
    * Uses explicit roadSurfaceY and sidewalkTopY tiers from roadNetwork.ts to prevent Z-fighting at intersections.
@@ -320,6 +343,24 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
       sw.matrixAutoUpdate = false;
       sw.updateMatrix();
       group.add(sw);
+
+      // Shared City Infrastructure v5.3: Beveled granite curb strips framing both road edges
+      // Strictly flush at road edge without clipping into asphalt center or crossing Z-order!
+      const curbW = 0.28;
+      const curbH = 0.11;
+      const curbGeo = trackGeo(new THREE.BoxGeometry(curbW, curbH, Math.max(1, len - 8)));
+      const cosR2 = Math.cos(rotY);
+      const sinR2 = Math.sin(rotY);
+      for (const side of [-1, 1]) {
+        const lat = side * (width * 0.5 + curbW * 0.52);
+        const curb = new THREE.Mesh(curbGeo, curbGraniteMat);
+        curb.position.set(cx + cosR2 * lat, sidewalkTopY + curbH * 0.45, cz - sinR2 * lat);
+        curb.rotation.y = rotY;
+        curb.receiveShadow = true;
+        curb.matrixAutoUpdate = false;
+        curb.updateMatrix();
+        group.add(curb);
+      }
     }
 
     const roadGeo = trackGeo(new THREE.PlaneGeometry(width, len));
@@ -384,6 +425,93 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
       seg.sidewalkExtra,
       seg.sidewalkTopY
     );
+  }
+
+  // Shared City Infrastructure v5.3: Instanced Cast-Iron Stormwater Drain Grates (水溝格柵) & Street Manholes
+  const drainSlots: Array<[number, number, number, number]> = [];
+  const manholeSlots: Array<[number, number, number]> = [];
+  for (const seg of CANONICAL_ROADS) {
+    if (!seg.withSidewalks || seg.tier === 'alley' || seg.tier === 'backstation') continue;
+    const dx = seg.x2 - seg.x1;
+    const dz = seg.z2 - seg.z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 60) continue;
+    const rotY = Math.atan2(dx, dz);
+    const cosA = Math.cos(rotY);
+    const sinA = Math.sin(rotY);
+    const step = seg.id === 'sakaemachi' ? 20 : 34;
+    for (let d = 18; d < len - 18; d += step) {
+      const t = d / len;
+      const px = seg.x1 + dx * t;
+      const pz = seg.z1 + dz * t;
+      const lat = seg.width * 0.5 - 0.38;
+      drainSlots.push([px + cosA * lat, seg.roadSurfaceY + 0.015, pz - sinA * lat, rotY]);
+      drainSlots.push([px - cosA * lat, seg.roadSurfaceY + 0.015, pz + sinA * lat, rotY]);
+      if (Math.floor(d / step) % 3 === 0) {
+        manholeSlots.push([px + cosA * 1.8, seg.roadSurfaceY + 0.014, pz - sinA * 1.8]);
+      }
+    }
+  }
+  const drainDummy = new THREE.Object3D();
+  if (drainSlots.length > 0) {
+    const drainGeo = trackGeo(new THREE.BoxGeometry(0.46, 0.03, 0.72));
+    const drainInst = new THREE.InstancedMesh(drainGeo, mats.darkIron, drainSlots.length);
+    drainSlots.forEach(([x, y, z, r], i) => {
+      drainDummy.position.set(x, y, z);
+      drainDummy.rotation.set(0, r, 0);
+      drainDummy.scale.set(1, 1, 1);
+      drainDummy.updateMatrix();
+      drainInst.setMatrixAt(i, drainDummy.matrix);
+    });
+    drainInst.instanceMatrix.needsUpdate = true;
+    drainInst.computeBoundingSphere();
+    drainInst.matrixAutoUpdate = false;
+    drainInst.updateMatrix();
+    group.add(drainInst);
+  }
+  if (manholeSlots.length > 0) {
+    const mhGeo = trackGeo(new THREE.CylinderGeometry(0.38, 0.38, 0.025, 10));
+    const mhInst = new THREE.InstancedMesh(mhGeo, mats.railSteel, manholeSlots.length);
+    manholeSlots.forEach(([x, y, z], i) => {
+      drainDummy.position.set(x, y, z);
+      drainDummy.rotation.set(0, 0, 0);
+      drainDummy.scale.set(1, 1, 1);
+      drainDummy.updateMatrix();
+      mhInst.setMatrixAt(i, drainDummy.matrix);
+    });
+    mhInst.instanceMatrix.needsUpdate = true;
+    mhInst.computeBoundingSphere();
+    mhInst.matrixAutoUpdate = false;
+    mhInst.updateMatrix();
+    group.add(mhInst);
+  }
+
+  // Subtle Period Stone Crosswalk Marking Bands at Major Downtown Intersections (榮町×本町, 榮町×京町, 表町×襄陽)
+  const crosswalkCenters: Array<[number, number, number, number]> = [
+    [-392.8, 610.7, 0.088, 0],
+    [-372.4, 610.8, 0.088, 0],
+    [-382.6, 599.8, 0.088, Math.PI / 2],
+    [-382.6, 621.6, 0.088, Math.PI / 2],
+    [-553.5, 609.5, 0.088, 0],
+    [-535.0, 609.6, 0.088, 0],
+    [-544.2, 599.2, 0.088, Math.PI / 2],
+    [-544.2, 620.2, 0.088, Math.PI / 2],
+    [-296.3, 601.5, 0.088, Math.PI / 2],
+    [-200.5, 488.0, 0.088, Math.PI / 2],
+  ];
+  const cwBarGeo = trackGeo(new THREE.BoxGeometry(2.2, 0.016, 0.52));
+  for (const [cx, cz, cy, rot] of crosswalkCenters) {
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    cg.rotation.y = rot;
+    for (let s = -6.0; s <= 6.0; s += 1.5) {
+      const bar = new THREE.Mesh(cwBarGeo, crosswalkStoneMat);
+      bar.position.set(0, 0, s);
+      cg.add(bar);
+    }
+    cg.matrixAutoUpdate = false;
+    cg.updateMatrix();
+    group.add(cg);
   }
 
   // Twin 3.5m landscaped medians with stone curbing along North San-sen-dō
@@ -454,30 +582,84 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
     -TAIHOKU_OBLIQUE_RAD * 0.45
   );
   // Central circular landscaped rotary island in Station Plaza (verified in 1930s station photos & 1945 map)
+  // Upgraded v5.3: two-tier granite curbing, inner flowering shrub ring, stone bollards & central cast-iron rotary lamp column!
+  const addRotaryMonumentColumn = (rx: number, rz: number, scale = 1.0) => {
+    const mg = new THREE.Group();
+    mg.position.set(rx, 0.28, rz);
+    const ped1 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.4 * scale, 1.75 * scale, 0.65, 8)), curbGraniteMat);
+    ped1.position.y = 0.32;
+    mg.add(ped1);
+    const ped2 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.9 * scale, 1.18 * scale, 1.15, 8)), mats.pbr.whiteStoneBand);
+    ped2.position.y = 1.22;
+    mg.add(ped2);
+    const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16 * scale, 0.24 * scale, 4.4 * scale, 10)), mats.lampPole);
+    col.position.y = 1.8 + 2.2 * scale;
+    mg.add(col);
+    // 4-way cast-iron bracket arms + warm milk-glass globes crowning rotary island
+    const crownY = 1.8 + 4.35 * scale;
+    const centerGlobe = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.38 * scale, 10, 8)), mats.lampBulb);
+    centerGlobe.position.y = crownY + 0.45 * scale;
+    mg.add(centerGlobe);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2;
+      const arm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 0.1, 0.95 * scale)), mats.lampPole);
+      arm.position.set(Math.sin(a) * 0.48 * scale, crownY, Math.cos(a) * 0.48 * scale);
+      arm.rotation.y = a;
+      mg.add(arm);
+      const gl = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.26 * scale, 8, 8)), mats.lampBulb);
+      gl.position.set(Math.sin(a) * 0.92 * scale, crownY + 0.22 * scale, Math.cos(a) * 0.92 * scale);
+      mg.add(gl);
+    }
+    mg.matrixAutoUpdate = false;
+    mg.updateMatrix();
+    group.add(mg);
+  };
+
   const plazaCurb = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(12.2, 12.2, 0.24, 32)),
-    mats.sidewalkStone
+    trackGeo(new THREE.CylinderGeometry(12.4, 12.6, 0.26, 36)),
+    curbGraniteMat
   );
-  plazaCurb.position.set(STATION_PLAZA_CENTER.x, 0.14, STATION_PLAZA_CENTER.z);
+  plazaCurb.position.set(STATION_PLAZA_CENTER.x, 0.15, STATION_PLAZA_CENTER.z);
   plazaCurb.receiveShadow = true;
   plazaCurb.matrixAutoUpdate = false;
   plazaCurb.updateMatrix();
   group.add(plazaCurb);
+  const plazaInnerCurb = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(11.4, 11.6, 0.3, 36)),
+    mats.sidewalkStone
+  );
+  plazaInnerCurb.position.set(STATION_PLAZA_CENTER.x, 0.17, STATION_PLAZA_CENTER.z);
+  plazaInnerCurb.receiveShadow = true;
+  plazaInnerCurb.matrixAutoUpdate = false;
+  plazaInnerCurb.updateMatrix();
+  group.add(plazaInnerCurb);
   const plazaLawn = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(11.1, 11.1, 0.3, 32)),
+    trackGeo(new THREE.CylinderGeometry(10.8, 10.8, 0.34, 36)),
     mats.parkGrass
   );
-  plazaLawn.position.set(STATION_PLAZA_CENTER.x, 0.18, STATION_PLAZA_CENTER.z);
+  plazaLawn.position.set(STATION_PLAZA_CENTER.x, 0.2, STATION_PLAZA_CENTER.z);
   plazaLawn.receiveShadow = true;
   plazaLawn.matrixAutoUpdate = false;
   plazaLawn.updateMatrix();
   group.add(plazaLawn);
-  // Flanking landscaped plaza traffic islands
-  addFlatBox(STATION_PLAZA_CENTER.x - 42, STATION_PLAZA_CENTER.z + 12, 22, 0.24, 6.0, 0.16, mats.parkGrass, -TAIHOKU_OBLIQUE_RAD);
-  addFlatBox(STATION_PLAZA_CENTER.x + 42, STATION_PLAZA_CENTER.z + 22, 22, 0.24, 6.0, 0.16, mats.parkGrass, -TAIHOKU_OBLIQUE_RAD);
+  const plazaHedge = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(6.8, 0.52, 6, 28)),
+    shrubHedgeMat
+  );
+  plazaHedge.rotation.x = Math.PI / 2;
+  plazaHedge.position.set(STATION_PLAZA_CENTER.x, 0.56, STATION_PLAZA_CENTER.z);
+  plazaHedge.matrixAutoUpdate = false;
+  plazaHedge.updateMatrix();
+  group.add(plazaHedge);
+  addRotaryMonumentColumn(STATION_PLAZA_CENTER.x, STATION_PLAZA_CENTER.z, 1.0);
+  // Flanking landscaped plaza traffic islands with granite curb border
+  addFlatBox(STATION_PLAZA_CENTER.x - 42, STATION_PLAZA_CENTER.z + 12, 23.0, 0.22, 6.8, 0.13, curbGraniteMat, -TAIHOKU_OBLIQUE_RAD);
+  addFlatBox(STATION_PLAZA_CENTER.x - 42, STATION_PLAZA_CENTER.z + 12, 21.8, 0.28, 5.8, 0.17, mats.parkGrass, -TAIHOKU_OBLIQUE_RAD);
+  addFlatBox(STATION_PLAZA_CENTER.x + 42, STATION_PLAZA_CENTER.z + 22, 23.0, 0.22, 6.8, 0.13, curbGraniteMat, -TAIHOKU_OBLIQUE_RAD);
+  addFlatBox(STATION_PLAZA_CENTER.x + 42, STATION_PLAZA_CENTER.z + 22, 21.8, 0.28, 5.8, 0.17, mats.parkGrass, -TAIHOKU_OBLIQUE_RAD);
 
   // 3. Roundabouts (北門圓環 & 臺北州廳／市役所東三線道圓環 — top asphalt at 0.108m, cleanly above 0.100m North San-sen-dō!)
-  function addRoundabout(cx: number, cz: number, outerR: number, greenR: number) {
+  function addRoundabout(cx: number, cz: number, outerR: number, greenR: number, withCenterColumn = false) {
     const asphaltRing = trackGeo(new THREE.CylinderGeometry(outerR, outerR, 0.04, 40));
     const aMesh = new THREE.Mesh(asphaltRing, mats.pbr.asphalt1940);
     aMesh.position.set(cx, 0.088, cz);
@@ -486,24 +668,58 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
     aMesh.updateMatrix();
     group.add(aMesh);
 
-    const curbGeo = trackGeo(new THREE.CylinderGeometry(greenR + 1.1, greenR + 1.1, 0.22, 36));
-    const curbMesh = new THREE.Mesh(curbGeo, mats.sidewalkStone);
+    const curbGeo = trackGeo(new THREE.CylinderGeometry(greenR + 1.35, greenR + 1.55, 0.24, 36));
+    const curbMesh = new THREE.Mesh(curbGeo, curbGraniteMat);
     curbMesh.position.set(cx, 0.14, cz);
     curbMesh.receiveShadow = true;
     curbMesh.matrixAutoUpdate = false;
     curbMesh.updateMatrix();
     group.add(curbMesh);
 
-    const greenGeo = trackGeo(new THREE.CylinderGeometry(greenR, greenR, 0.28, 36));
+    const walkRingGeo = trackGeo(new THREE.CylinderGeometry(greenR + 0.5, greenR + 0.65, 0.28, 36));
+    const walkRing = new THREE.Mesh(walkRingGeo, mats.sidewalkStone);
+    walkRing.position.set(cx, 0.16, cz);
+    walkRing.receiveShadow = true;
+    walkRing.matrixAutoUpdate = false;
+    walkRing.updateMatrix();
+    group.add(walkRing);
+
+    const greenGeo = trackGeo(new THREE.CylinderGeometry(greenR, greenR, 0.32, 36));
     const gMesh = new THREE.Mesh(greenGeo, mats.parkGrass);
-    gMesh.position.set(cx, 0.18, cz);
+    gMesh.position.set(cx, 0.19, cz);
     gMesh.receiveShadow = true;
     gMesh.matrixAutoUpdate = false;
     gMesh.updateMatrix();
     group.add(gMesh);
+
+    // Manicured concentric shrub ring + radial granite perimeter bollards
+    const hedgeRing = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(greenR * 0.72, 0.58, 6, 32)),
+      shrubHedgeMat
+    );
+    hedgeRing.rotation.x = Math.PI / 2;
+    hedgeRing.position.set(cx, 0.56, cz);
+    hedgeRing.matrixAutoUpdate = false;
+    hedgeRing.updateMatrix();
+    group.add(hedgeRing);
+
+    const bollardGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.18, 0.78, 6));
+    const bollardCount = 12;
+    for (let b = 0; b < bollardCount; b++) {
+      const a = (b / bollardCount) * Math.PI * 2;
+      const bol = new THREE.Mesh(bollardGeo, mats.pbr.whiteStoneBand);
+      bol.position.set(cx + Math.cos(a) * (greenR + 0.9), 0.55, cz + Math.sin(a) * (greenR + 0.9));
+      bol.matrixAutoUpdate = false;
+      bol.updateMatrix();
+      group.add(bol);
+    }
+
+    if (withCenterColumn) {
+      addRotaryMonumentColumn(cx, cz, 1.15);
+    }
   }
-  addRoundabout(-584.9, 22.2, 42, 23);
-  addRoundabout(PREFECTURAL_ROUNDABOUT.x, PREFECTURAL_ROUNDABOUT.z, 40, 20);
+  addRoundabout(-584.9, 22.2, 42, 23, false); // North Gate itself sits at center!
+  addRoundabout(PREFECTURAL_ROUNDABOUT.x, PREFECTURAL_ROUNDABOUT.z, 40, 20, true);
 
   // =========================================================================
   // 4. NARROW URBAN ALLEYWAYS (巷弄 — strictly on Y = 0.056m tier, below cross-streets & avenues!)
@@ -930,6 +1146,16 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
         arm.position.set(sideX * 0.72, 3.1, sideZ);
         arm.rotation.z = sideX < 0 ? -0.35 : 0.35;
         cg.add(arm);
+        // Shared Rail Signal Upgrade v5.3: X-crossbuck warning sign + red warning lamp atop crossing post!
+        for (const rAng of [0.72, -0.72]) {
+          const xb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 0.14, 0.06)), mats.pbr.whiteStoneBand);
+          xb.position.set(sideX, 2.85, sideZ + 0.18);
+          xb.rotation.z = rAng;
+          cg.add(xb);
+        }
+        const bellLamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.14, 8, 6)), warningRedMat);
+        bellLamp.position.set(sideX, 3.35, sideZ);
+        cg.add(bellLamp);
       }
     }
     cg.matrixAutoUpdate = false;

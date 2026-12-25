@@ -30,8 +30,9 @@ import {
   buildKikumotoDeptStoreDetailed,
   buildKyomachiRenewalShophouses,
   buildPostOfficeDetailed,
-  buildSakaemachiHeritageRow,
 } from './districts/phase3ZhongxiaoPortal';
+import { buildStreetDistrict } from './streetDistrictGenerator';
+import { SAKAEMACHI_MANIFEST } from './districts/sakaemachiManifest';
 import {
   buildGovernorFlankingBuildings,
   buildGovernorGeneralOfficeDetailed,
@@ -53,6 +54,7 @@ export interface OuterLandmarksResult {
   airRaid1945Group: THREE.Group;
   airRaidSmokePlumes: AirRaidAftermathResult['smokePlumes'];
   airRaidDestroyedRefs: THREE.Object3D[];
+  setNightIllumination: (nightFactor: number, blackoutFactor: number) => void;
   dispose: () => void;
 }
 
@@ -172,9 +174,9 @@ export function buildOuterLandmarksAndUrbanFabric(
   const ntuHosp = buildTaipeiHospitalDetailed(mats, archTex, track);
   registerLandmark('NTU_Hospital_Old', ntuHosp, 110, 38, 145);
 
-  // 20. Kikumoto Department Store (1932 菊元百貨「七重天」 — SE Corner of Hengyang × Bo'ai, Refined 7-Story Art Deco!)
+  // 20. Kikumoto Department Store (1932 菊元百貨「七重天」 — Historically Corrected NW Corner of Hengyang × Bo'ai!)
   const kikumoto = buildKikumotoDeptStoreDetailed(mats, archTex, track, trackMat);
-  registerLandmark('Kikumoto_Dept_Store', kikumoto, 26, 34, 24);
+  registerLandmark('Kikumoto_Dept_Store', kikumoto, 26, 35, 24);
 
   // 21. Taipei Broadcasting Bureau (1931 臺北放送局 — Classical 2-Story Ochre/Stucco Hall + Twin 44m Latticed Radio Towers!)
   const broadcast = new THREE.Group();
@@ -296,12 +298,12 @@ export function buildOuterLandmarksAndUrbanFabric(
   // SUPPLEMENTAL HERITAGE DISTRICTS, CAMPUSES, FLANKING BUILDINGS & 1945 AFTERMATH
   // =========================================================================
   const kyomachiHeritage = buildKyomachiRenewalShophouses(mats, archTex, track);
-  const sakaemachiHero = buildSakaemachiHeritageRow(mats, archTex, track);
+  const sakaemachiDistrict = buildStreetDistrict(SAKAEMACHI_MANIFEST, mats, archTex, track, trackMat);
   const govFlanking = buildGovernorFlankingBuildings(mats, archTex, track, trackMat);
   const threeCampuses = buildThreeHeritageCampuses(mats, archTex, track, trackMat);
   const airRaid1945 = buildAirRaid1945Aftermath(mats, track, trackMat);
 
-  for (const extra of [kyomachiHeritage, sakaemachiHero, govFlanking.group, threeCampuses]) {
+  for (const extra of [kyomachiHeritage, sakaemachiDistrict.group, govFlanking.group, threeCampuses]) {
     extra.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         child.castShadow = true;
@@ -547,48 +549,82 @@ export function buildOuterLandmarksAndUrbanFabric(
   const botanicalTrees = buildBotanicalStreetTrees();
   group.add(botanicalTrees.group);
 
-  // E. THREE-GLOBE VINTAGE STREETLAMPS + WOODEN UTILITY POLES & OVERHEAD WIRES (calibrated to tightened 1.8m curbs!)
-  const lampCoords: Array<[number, number]> = [];
+  // E. SHARED CITY-WIDE SCULPTED CAST-IRON BOULEVARD STREETLAMPS (San-sen-dō, Ketagalan, Omotemachi & Honmachi)
+  // NOTE: Sakaemachi standalone poles REMOVED per R1 photo audit — Sakaemachi uses wall-mounted triple-globe bracket lamps!
+  const lampCoords: Array<[number, number, number]> = [];
   for (let x = -530; x <= 620; x += 44) {
     const cz = getNorthSansendoZ(x);
-    lampCoords.push([x - sinO * -21.2, cz + cosO * -21.2]);
-    lampCoords.push([x - sinO * 21.2, cz + cosO * 21.2]);
+    lampCoords.push([x - sinO * -21.2, cz + cosO * -21.2, -TAIHOKU_OBLIQUE_RAD]);
+    lampCoords.push([x - sinO * 21.2, cz + cosO * 21.2, -TAIHOKU_OBLIQUE_RAD]);
+  }
+  for (let z = -380; z <= 820; z += 56) {
+    if (z > 175 && z < 268) continue; // Keep Prefectural Roundabout clear
+    if (z > -88 && z < -5) continue;  // Keep railway crossing clear
+    const cx = getEastSansendoX(z);
+    lampCoords.push([cx - 21.2, z, Math.PI / 2]);
+    lampCoords.push([cx + 21.2, z, Math.PI / 2]);
+  }
+  for (let x = -360; x <= 320; x += 48) {
+    lampCoords.push([x, 846.8, 0]);
+    lampCoords.push([x, 872.2, 0]);
   }
   for (let z = 135; z <= 495; z += 42) {
-    lampCoords.push([getRoadCenterXAtZ('omotemachi', z) - 9.9, z]);
-    lampCoords.push([getRoadCenterXAtZ('omotemachi', z + 20) + 9.9, z + 20]);
+    lampCoords.push([getRoadCenterXAtZ('omotemachi', z) - 9.9, z, Math.PI / 2]);
+    lampCoords.push([getRoadCenterXAtZ('omotemachi', z + 20) + 9.9, z + 20, Math.PI / 2]);
   }
-  for (let x = -580; x <= -240; x += 38) {
-    lampCoords.push([x, getRoadCenterZAtX('sakaemachi', x) - 9.9]);
-    lampCoords.push([x + 19, getRoadCenterZAtX('sakaemachi', x + 19) + 9.9]);
+  for (let z = 140; z <= 560; z += 48) {
+    lampCoords.push([getRoadCenterXAtZ('honmachi', z) - 10.0, z, Math.PI / 2]);
+    lampCoords.push([getRoadCenterXAtZ('honmachi', z + 24) + 10.0, z + 24, Math.PI / 2]);
   }
 
-  const poleGeo = track(new THREE.CylinderGeometry(0.09, 0.16, 6.8, 6));
-  const globeGeo = track(new THREE.SphereGeometry(0.36, 8, 8));
+  // Sculpted cast-iron boulevard lamp: stepped octagonal pedestal + tapered fluted shaft + curved crossbar + 3 milk-glass globes!
+  const pedestalGeo = track(new THREE.CylinderGeometry(0.24, 0.34, 1.05, 8));
+  const collarGeo = track(new THREE.CylinderGeometry(0.16, 0.22, 0.36, 8));
+  const poleGeo = track(new THREE.CylinderGeometry(0.08, 0.14, 5.7, 8));
+  const crossbarGeo = track(new THREE.BoxGeometry(1.18, 0.08, 0.08));
+  const globeGeo = track(new THREE.SphereGeometry(0.28, 8, 8));
+
+  const lampPedestals = new THREE.InstancedMesh(pedestalGeo, mats.lampPole, lampCoords.length);
+  const lampCollars = new THREE.InstancedMesh(collarGeo, mats.lampPole, lampCoords.length);
   const lampPoles = new THREE.InstancedMesh(poleGeo, mats.lampPole, lampCoords.length);
+  const lampArms = new THREE.InstancedMesh(crossbarGeo, mats.lampPole, lampCoords.length);
   const lampGlobes = new THREE.InstancedMesh(globeGeo, mats.lampBulb, lampCoords.length * 3);
 
   let gIdx = 0;
-  lampCoords.forEach(([lx, lz], i) => {
-    dummy.position.set(lx, 3.4, lz);
-    dummy.rotation.set(0, 0, 0);
+  lampCoords.forEach(([lx, lz, rotY], i) => {
+    dummy.position.set(lx, 0.525, lz);
+    dummy.rotation.set(0, rotY, 0);
     dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    lampPedestals.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(lx, 1.2, lz);
+    dummy.updateMatrix();
+    lampCollars.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(lx, 3.9, lz);
     dummy.updateMatrix();
     lampPoles.setMatrixAt(i, dummy.matrix);
 
-    // Classic 3-globe cluster (center high + two flanking globes per Sakaemachi photo!)
-    const offsets: Array<[number, number, number]> = [
-      [0, 7.1, 0],
-      [-0.52, 6.75, 0],
-      [0.52, 6.75, 0],
+    dummy.position.set(lx, 6.62, lz);
+    dummy.updateMatrix();
+    lampArms.setMatrixAt(i, dummy.matrix);
+
+    const cR = Math.cos(rotY);
+    const sR = Math.sin(rotY);
+    const offsets: Array<[number, number]> = [
+      [0, 7.05],
+      [-0.52, 6.84],
+      [0.52, 6.84],
     ];
-    for (const [ox, oy, oz] of offsets) {
-      dummy.position.set(lx + ox, oy, lz + oz);
+    for (const [ox, oy] of offsets) {
+      dummy.position.set(lx + ox * cR, oy, lz - ox * sR);
+      dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       lampGlobes.setMatrixAt(gIdx++, dummy.matrix);
     }
   });
-  for (const inst of [lampPoles, lampGlobes]) {
+  for (const inst of [lampPedestals, lampCollars, lampPoles, lampArms, lampGlobes]) {
     inst.instanceMatrix.needsUpdate = true;
     inst.computeBoundingSphere();
     inst.matrixAutoUpdate = false;
@@ -596,7 +632,8 @@ export function buildOuterLandmarksAndUrbanFabric(
     group.add(inst);
   }
 
-  // Wooden utility poles & draped overhead telegraph/power wires along Omotemachi & Sakaemachi curbs!
+  // Wooden utility poles & draped overhead telegraph/power wires along Omotemachi curb
+  // (Sakaemachi South-side 3-crossarm utility line is now generated accurately inside sakaemachiDistrict!)
   const wireMat = new THREE.LineBasicMaterial({ color: 0x26282b, transparent: true, opacity: 0.65 });
   localMaterials.push(wireMat);
   const utilPoleGeo = track(new THREE.CylinderGeometry(0.12, 0.2, 9.6, 6));
@@ -634,7 +671,6 @@ export function buildOuterLandmarksAndUrbanFabric(
     }
   }
   addPoleLine([140, 200, 278, 358, 438].map((z) => [getRoadCenterXAtZ('omotemachi', z) - 10.1, z]));
-  addPoleLine([-580, -500, -420, -340, -260].map((x) => [x, getRoadCenterZAtX('sakaemachi', x) - 10.1]));
 
   // Left-Hand Traffic ("左側通行") Street Signs at major junctions
   const signCanvas = document.createElement('canvas');
@@ -691,7 +727,11 @@ export function buildOuterLandmarksAndUrbanFabric(
     airRaid1945Group: airRaid1945.group,
     airRaidSmokePlumes: airRaid1945.smokePlumes,
     airRaidDestroyedRefs,
+    setNightIllumination: (nightFactor: number, blackoutFactor: number) => {
+      sakaemachiDistrict.setNightIllumination(nightFactor, blackoutFactor);
+    },
     dispose: () => {
+      sakaemachiDistrict.dispose();
       modularShops.dispose();
       botanicalTrees.dispose();
       for (const t of localTextures) t.dispose();
