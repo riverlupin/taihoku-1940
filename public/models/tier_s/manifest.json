@@ -62,6 +62,16 @@
       "rotationY": 3.141593,
       "scale": 1.0,
       "version": "v5.0-r9-19stall-steam"
+    },
+    {
+      "landmarkId": "Taiwan_Railway_Hotel",
+      "slug": "railway_hotel",
+      "file": "railway_hotel.glb",
+      "enabled": true,
+      "offset": [-2.5, 0, 0],
+      "rotationY": -1.570796,
+      "scale": 0.70,
+      "version": "v5.0-r4-open-u-mansard"
     }
   ]
 }
