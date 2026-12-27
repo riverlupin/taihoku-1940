@@ -105,12 +105,14 @@ function createPhotoStitchedMaterial(
     outW?: number;
     outH?: number;
   },
-  texturePool: THREE.Texture[]
+  texturePool: THREE.Texture[],
+  isDisposedRef: { disposed: boolean },
+  maxTexSize: number
 ): THREE.MeshStandardMaterial {
   const rx = opts.repeatX ?? 1;
   const ry = opts.repeatY ?? 1;
-  const outW = opts.outW ?? 256;
-  const outH = opts.outH ?? 256;
+  const outW = Math.min(opts.outW ?? 256, maxTexSize);
+  const outH = Math.min(opts.outH ?? 256, maxTexSize);
 
   const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(opts.fallbackHex),
@@ -126,6 +128,7 @@ function createPhotoStitchedMaterial(
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
+    if (isDisposedRef.disposed) return;
     const canvas = document.createElement('canvas');
     canvas.width = outW;
     canvas.height = outH;
@@ -184,9 +187,10 @@ function createProceduralHeritageMaterial(
     repeatY: number;
     size?: number;
   },
-  texturePool: THREE.Texture[]
+  texturePool: THREE.Texture[],
+  maxTexSize = 512
 ): THREE.MeshStandardMaterial {
-  const size = opts.size ?? 256;
+  const size = Math.min(opts.size ?? 256, maxTexSize);
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -269,18 +273,30 @@ function drawTatsunoStripedBrick(
   }
 }
 
-export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
+export function createDedicatedArchiveTextures(maxTexSize = 512): DedicatedArchiveTextures {
   const textures: THREE.Texture[] = [];
   const materials: THREE.Material[] = [];
+  const life = { disposed: false };
 
   const trackMat = <T extends THREE.MeshStandardMaterial>(m: T): T => {
     materials.push(m);
     return m;
   };
+  const createPhoto = (
+    url: string,
+    crop: { sx: number; sy: number; sw: number; sh: number },
+    opts: Parameters<typeof createPhotoStitchedMaterial>[2],
+    _pool: THREE.Texture[]
+  ) => createPhotoStitchedMaterial(url, crop, opts, textures, life, maxTexSize);
+  const createProc = (
+    drawFn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+    opts: Parameters<typeof createProceduralHeritageMaterial>[1],
+    _pool: THREE.Texture[]
+  ) => createProceduralHeritageMaterial(drawFn, opts, textures, maxTexSize);
 
   // 1. North Gate Minnan Red Brick (#9E4638) & Qilian Stone Ashlar Base
   const northGateBrick = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawBrickCourses(ctx, w, h, '#9E4638', '#bfa995', 22, 10, 18);
         // Subtle weathered horizontal patina streaks
@@ -295,7 +311,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
   );
 
   const northGateStone = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawBrickCourses(ctx, w, h, '#968B7A', '#5d554a', 10, 5, 16);
       },
@@ -306,7 +322,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 2. Mitsui North Gate Warehouse — Real photo-stitched brick masonry from mitsui_warehouse.jpg!
   const mitsuiWarehouseBrick = trackMat(
-    createPhotoStitchedMaterial(
+    createPhoto(
       '/assets/archive/mitsui_warehouse.jpg',
       { sx: 0.3, sy: 0.42, sw: 0.26, sh: 0.2 },
       {
@@ -324,7 +340,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 3. Railway Department HQ Upper Story — English Half-Timbered (淺米色灰泥 + 深褐色外露木構架)
   const railwayHalfTimber = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         ctx.fillStyle = '#DCD4C4';
         ctx.fillRect(0, 0, w, h);
@@ -368,7 +384,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 4. Second-Gen Taipei Station (1901) — #963E30 Red Brick + #E2DDD2 White Stone Horizontal Bands
   const station2ndBrick = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawTatsunoStripedBrick(ctx, w, h, '#963E30', '#E2DDD2', [0.06, 0.28, 0.5, 0.74, 0.92], 12);
       },
@@ -379,7 +395,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 5. Futai Street Mansion (撫臺街洋樓) — Real photo-stitched Qilian stone facade from futai_mansion.jpg!
   const futaiQilianStone = trackMat(
-    createPhotoStitchedMaterial(
+    createPhoto(
       '/assets/archive/futai_mansion.jpg',
       { sx: 0.13, sy: 0.28, sw: 0.74, sh: 0.26 },
       {
@@ -398,7 +414,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 6. Osaka Shosen Taipei (1937) — Crisp 512px Beitou kiln sand-buff ochre 13-groove scratch-tile (ACES-calibrated!)
   const osakaOchreTile = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         ctx.fillStyle = '#B89F72';
         ctx.fillRect(0, 0, w, h);
@@ -444,7 +460,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 6B. Defense-Olive 13-Groove Scratch Tile (1936–1940 Taipei City Hall / Public Hall — ACES-calibrated!)
   const defenseOliveGrooveTile = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         ctx.fillStyle = '#6E7160';
         ctx.fillRect(0, 0, w, h);
@@ -486,7 +502,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 6C. Taiwan Railway Hotel Victorian English-Bond Red Brick (ZERO painted windows or painted domes!)
   const railwayHotelBrick = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         ctx.fillStyle = '#D2C8B8'; // Crisp warm-cream lime mortar
         ctx.fillRect(0, 0, w, h);
@@ -525,7 +541,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 6D. Classical Rusticated Cream Limestone / Stucco (Prefectural Hall rotunda, Osaka Shosen 1F, Public Hall portico)
   const rusticatedCreamStone = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         ctx.fillStyle = '#E3DDD0';
         ctx.fillRect(0, 0, w, h);
@@ -564,7 +580,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 6E. Crisp 1930s Taiwan Washed Granolithic Terrazzo (洗石子)
   const washedTerrazzoCrisp = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         ctx.fillStyle = '#B4AEA2';
         ctx.fillRect(0, 0, w, h);
@@ -593,7 +609,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 6F. Natural Dark Blue-Charcoal Overlapping Slate Roof Shingles (Mansard roofs)
   const mansardSlateCrisp = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         ctx.fillStyle = '#20242A';
         ctx.fillRect(0, 0, w, h);
@@ -627,7 +643,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 7. 1920 Mitsui Bussan Taipei Branch — STRICTLY 1920 Tatsuno Red-Brick + White Stone Bands (NO post-war box!)
   const mitsuiBussan1920Brick = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawTatsunoStripedBrick(ctx, w, h, '#8E3B2E', '#DDD7CA', [0.05, 0.34, 0.65, 0.92], 14);
         // Classical arched window openings with stone voussoir trim
@@ -647,7 +663,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 8. Governor-General's Office (臺灣總督府) — High-res 512px Crisp Warm Red Brick (#9B3F31) without stretched stripes
   const governorOfficeBrick = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawBrickCourses(ctx, w, h, '#9B3F31', '#c7baaa', 40, 18, 16);
         // Subtle weathered brick banding & natural tonal warmth
@@ -665,7 +681,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 9. Taihoku Prefectural Hall (臺北州廳 / 監察院) — Crisp 512px Tatsuno Red Brick + Fine White Limestone Courses (NO blocky painted windows!)
   const prefecturalTatsunoBrick = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawTatsunoStripedBrick(ctx, w, h, '#8E3B2E', '#E4DFD4', [0.05, 0.28, 0.52, 0.76, 0.94], 12);
       },
@@ -676,7 +692,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 10. Governor-General's Residence / Taipei Guest House — French Second Empire Cream Rusticated Stucco (#E3D9C6)
   const guestHouseStucco = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawBrickCourses(ctx, w, h, '#E3D9C6', '#b8ae9b', 20, 8, 8);
         ctx.fillStyle = '#ede6d8';
@@ -690,7 +706,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 11. Taipei Imperial University Hospital (臺大醫院舊館) — Crisp 512px #964032 Red Brick + White Bands (ntu_hospital.jpg calibrated)
   const hospitalBrickArcade = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawTatsunoStripedBrick(ctx, w, h, '#964032', '#DDD8CE', [0.06, 0.3, 0.54, 0.78, 0.94], 14);
       },
@@ -701,7 +717,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 12. Japanese Official Dormitory Raised Brick Plinth + Cast-Iron Crawlspace Vents (抬高紅磚基座與鑄鐵通氣孔)
   const dormBrickPlinth = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawBrickCourses(ctx, w, h, '#7f3b2f', '#a89c8e', 8, 12, 12);
         for (const vx of [44, 168]) {
@@ -720,7 +736,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 13. Kangyo Bank Maya/Aztec Washed Granite Ashlar Stonework (勸業銀行仿石造馬雅粗面石塊紋理)
   const mayaStoneAshlar = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawBrickCourses(ctx, w, h, '#B8B2A4', '#7a756b', 18, 6, 12);
         // Subtle horizontal Mayan fluted groove bands & weathered rain streaks
@@ -740,7 +756,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
 
   // 14. Industrial Meiji/Taisho Factory Red Brick (菸廠／醫院煙囪／北二女／幸町教會精細清水紅磚)
   const factoryRedBrick = trackMat(
-    createProceduralHeritageMaterial(
+    createProc(
       (ctx, w, h) => {
         drawBrickCourses(ctx, w, h, '#873A2E', '#b6a89a', 36, 16, 18);
         ctx.fillStyle = 'rgba(32,20,16,0.12)';
@@ -775,6 +791,7 @@ export function createDedicatedArchiveTextures(): DedicatedArchiveTextures {
     mayaStoneAshlar,
     factoryRedBrick,
     dispose: () => {
+      life.disposed = true;
       for (const t of textures) t.dispose();
       for (const m of materials) m.dispose();
     },

@@ -1291,7 +1291,8 @@ export function buildKikumotoDeptStoreDetailed(
   mats: MaterialLibrary,
   archTex: DedicatedArchiveTextures,
   track: TrackGeoFn,
-  trackMat: <T extends THREE.Material>(m: T) => T
+  trackMat: <T extends THREE.Material>(m: T) => T,
+  trackTex?: <T extends THREE.Texture>(t: T) => T
 ): THREE.Group {
   const kiku = new THREE.Group();
   kiku.name = 'kikumoto_dept_store_1932_detailed';
@@ -1348,6 +1349,7 @@ export function buildKikumotoDeptStoreDetailed(
     }
     const lTex = new THREE.CanvasTexture(lc);
     lTex.colorSpace = THREE.SRGBColorSpace;
+    trackTex?.(lTex);
     lintelMat = trackMat(new THREE.MeshStandardMaterial({ map: lTex, roughness: 0.5 }));
 
     const cc = document.createElement('canvas');
@@ -1370,6 +1372,7 @@ export function buildKikumotoDeptStoreDetailed(
     }
     const cTex = new THREE.CanvasTexture(cc);
     cTex.colorSpace = THREE.SRGBColorSpace;
+    trackTex?.(cTex);
     crestMat = trackMat(
       new THREE.MeshStandardMaterial({
         map: cTex,

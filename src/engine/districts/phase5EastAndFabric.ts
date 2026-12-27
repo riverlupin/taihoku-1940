@@ -711,7 +711,8 @@ export interface AirRaidAftermathResult {
 export function buildAirRaid1945Aftermath(
   mats: MaterialLibrary,
   track: TrackGeoFn,
-  trackMat: <T extends THREE.Material>(m: T) => T
+  trackMat: <T extends THREE.Material>(m: T) => T,
+  smokePuffScale = 1.0
 ): AirRaidAftermathResult {
   const group = new THREE.Group();
   group.name = 'air_raid_1945_great_taipei_aftermath';
@@ -745,44 +746,46 @@ export function buildAirRaid1945Aftermath(
       roughness: 0.98,
     })
   );
+  // Lightweight Lambert smoke/fire materials eliminate expensive PBR BRDF + PMREM + PointLight
+  // per-pixel cost across overlapping transparent air-raid smoke plumes!
   const smokeMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: new THREE.Color('#423B36'),
-      roughness: 1.0,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.7,
       depthWrite: false,
     })
   );
   const fireSmokeMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: new THREE.Color('#D8541A'),
       emissive: new THREE.Color('#FF5A16'),
-      emissiveIntensity: 1.25,
-      roughness: 0.9,
+      emissiveIntensity: 1.15,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.76,
       depthWrite: false,
     })
   );
 
   const smokePlumes: AirRaidAftermathResult['smokePlumes'] = [];
   const smokeGeo = track(new THREE.DodecahedronGeometry(8.4, 1));
+  const flameCoreGeo = track(new THREE.DodecahedronGeometry(5.6, 1));
   const rubbleGeo = track(new THREE.DodecahedronGeometry(2.8, 0));
 
   function addSmokeColumn(x: number, y: number, z: number, puffs: number, maxRise: number) {
+    const scaledPuffs = Math.max(3, Math.round(puffs * smokePuffScale));
     // Low glowing fire core at column base
-    const flameCore = new THREE.Mesh(track(new THREE.DodecahedronGeometry(5.6, 1)), fireSmokeMat);
+    const flameCore = new THREE.Mesh(flameCoreGeo, fireSmokeMat);
     flameCore.position.set(x, y + 1.5, z);
     group.add(flameCore);
-    for (let i = 0; i < puffs; i++) {
+    for (let i = 0; i < scaledPuffs; i++) {
       const m = new THREE.Mesh(smokeGeo, smokeMat);
-      m.position.set(x, y + (i / puffs) * maxRise * 0.85, z);
+      m.position.set(x, y + (i / scaledPuffs) * maxRise * 0.85, z);
       group.add(m);
       smokePlumes.push({
         mesh: m,
         basePos: new THREE.Vector3(x, y, z),
-        phase: i / puffs,
+        phase: i / scaledPuffs,
         maxRise,
       });
     }

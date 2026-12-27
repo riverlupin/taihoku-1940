@@ -26,6 +26,7 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
 
   const disposables: THREE.BufferGeometry[] = [];
   const localMaterials: THREE.Material[] = [];
+  const localTextures: THREE.Texture[] = [];
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     disposables.push(g);
@@ -149,6 +150,7 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
       tex.colorSpace = THREE.SRGBColorSpace;
     }
     tex.needsUpdate = true;
+    localTextures.push(tex);
     return tex;
   };
 
@@ -1214,6 +1216,7 @@ export function buildUrbanBase(mats: MaterialLibrary): UrbanBaseResult {
     group,
     lodRingsGroup,
     dispose: () => {
+      for (const t of localTextures) t.dispose();
       for (const g of disposables) g.dispose();
       for (const m of localMaterials) m.dispose();
     },

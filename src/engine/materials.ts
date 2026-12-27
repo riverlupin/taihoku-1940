@@ -50,7 +50,8 @@ export interface MaterialLibrary {
   bootWorkerTextures: (
     renderer: THREE.WebGLRenderer,
     isSoftwareGl: boolean,
-    onReady: () => void
+    onReady: () => void,
+    overrideTexSize?: 128 | 256
   ) => () => void;
   dispose: () => void;
 }
@@ -74,8 +75,10 @@ export function createMaterialLibrary(): MaterialLibrary {
     });
   });
 
-  // Load 6 photo-referenced high-resolution architectural & urban textures immediately via TextureLoader
+  // Load 6 photo-referenced architectural & urban textures via single-fetch image cache
+  // (clones share the underlying Texture.source image so each file is fetched & decoded once!)
   const loader = new THREE.TextureLoader();
+  const baseTexByUrl = new Map<string, THREE.Texture>();
 
   const loadTex = (
     url: string,
@@ -85,7 +88,18 @@ export function createMaterialLibrary(): MaterialLibrary {
     offsetY = 0,
     rotateRad = 0
   ): THREE.Texture => {
-    const tex = loader.load(resolveAssetUrl(url));
+    const resolved = resolveAssetUrl(url);
+    let base = baseTexByUrl.get(resolved);
+    let tex: THREE.Texture;
+    if (!base) {
+      base = loader.load(resolved);
+      baseTexByUrl.set(resolved, base);
+      tex = base;
+    } else {
+      tex = base.clone();
+      tex.source = base.source;
+      tex.needsUpdate = true;
+    }
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -359,11 +373,12 @@ export function createMaterialLibrary(): MaterialLibrary {
   function bootWorkerTextures(
     renderer: THREE.WebGLRenderer,
     isSoftwareGl: boolean,
-    onReady: () => void
+    onReady: () => void,
+    overrideTexSize?: 128 | 256
   ): () => void {
     let cancelled = false;
     const maxAniso = isSoftwareGl ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const texSize = isSoftwareGl ? 128 : 256;
+    const texSize = overrideTexSize ?? (isSoftwareGl ? 128 : 256);
     const specs = (Object.keys(PBR_PALETTE) as MaterialId[]).map((id) => ({
       id,
       rgb: PBR_PALETTE[id].rgb,

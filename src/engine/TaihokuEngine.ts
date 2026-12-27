@@ -12,6 +12,10 @@ import { buildOuterLandmarksAndUrbanFabric } from './landmarksOuter';
 import { buildTrafficSystem } from './trafficSystem';
 import { LandmarkRegistry } from './landmarkRegistry';
 import {
+  probeBrowserDeviceProfile,
+  type DeviceQualityProfile,
+} from './deviceProfile';
+import {
   CAMERA_BOOKMARKS,
   DISTRICT_LABELS,
   LANDMARKS,
@@ -68,6 +72,11 @@ export class TaihokuEngine {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private isSoftwareGl: boolean;
+  private deviceProfile: DeviceQualityProfile;
+  private skyDomeGeo: THREE.BufferGeometry;
+  private sceneEnvRT: THREE.WebGLRenderTarget;
+  private attachedNightLightCount = 0;
+  private lastLabelsSignature = '';
 
   private mats: MaterialLibrary;
   private archTex: DedicatedArchiveTextures;
@@ -124,19 +133,20 @@ export class TaihokuEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = probeSoftwareWebGL();
+    this.deviceProfile = probeBrowserDeviceProfile(this.isSoftwareGl);
 
-    // 1. Renderer setup (ACESFilmicToneMapping + SRGBColorSpace + software WebGL guard)
+    // 1. Renderer setup (ACESFilmicToneMapping + SRGBColorSpace + millisecond-1 auto device tier guard)
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: this.deviceProfile.antialias,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+      Math.min(window.devicePixelRatio || 1, this.deviceProfile.maxPixelRatio)
     );
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.enabled = this.deviceProfile.enableShadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
 
@@ -237,15 +247,19 @@ export class TaihokuEngine {
         }
       `,
     });
-    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(3300, 24, 16), this.skyDomeMat);
+    this.skyDomeGeo = new THREE.SphereGeometry(3300, 24, 16);
+    const skyDome = new THREE.Mesh(this.skyDomeGeo, this.skyDomeMat);
     skyDome.renderOrder = -1;
     skyDome.matrixAutoUpdate = false;
     skyDome.updateMatrix();
     this.scene.add(skyDome);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    this.sceneEnvRT = pmrem.fromScene(roomEnv, 0.04);
+    this.scene.environment = this.sceneEnvRT.texture;
     this.scene.environmentIntensity = 0.42;
+    roomEnv.dispose();
     pmrem.dispose();
 
     // 3. Camera & OrbitControls (v5.3: supports 1.6m pedestrian & arcade eye-level exploration without near clipping!)
@@ -274,9 +288,12 @@ export class TaihokuEngine {
 
     this.sunLight = new THREE.DirectionalLight('#FFF2DC', 2.25);
     this.sunLight.position.set(-340, 390, 290);
-    if (!this.isSoftwareGl) {
+    if (this.deviceProfile.enableShadows && this.deviceProfile.shadowMapSize > 0) {
       this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(2048, 2048);
+      this.sunLight.shadow.mapSize.set(
+        this.deviceProfile.shadowMapSize,
+        this.deviceProfile.shadowMapSize
+      );
       this.sunLight.shadow.radius = 2.0;
       this.sunLight.shadow.camera.left = -220;
       this.sunLight.shadow.camera.right = 220;
@@ -294,7 +311,8 @@ export class TaihokuEngine {
     this.fillLight.position.set(360, 180, -260);
     this.scene.add(this.fillLight);
 
-    // 6 unshadowed warm night accent pools (Station Plaza, Omotemachi, Sakaemachi CQ×HY, Sakaemachi Mid, Kikumoto Bo'ai×HY, Prefectural Roundabout)
+    // 6 unshadowed warm night accent pools (臺北驛站前、表町通、榮町三段、臺北州廳前圓環)
+    // Kept DETACHED from scene during daytime so PBR shaders skip 6 dead PointLight loops per pixel!
     const nightPools: Array<[number, number, number]> = [
       [-188, 28, 56],
       [-200, 26, 220],
@@ -306,16 +324,17 @@ export class TaihokuEngine {
     for (const [nx, ny, nz] of nightPools) {
       const pl = new THREE.PointLight('#ffbe6b', 0, 340, 1.4);
       pl.position.set(nx, ny, nz);
-      this.scene.add(pl);
       this.nightAccentLights.push(pl);
     }
 
     // 5. Materials + Dedicated Photo-Stitched Archive Textures + Modular 3D World Builders
     this.mats = createMaterialLibrary();
-    this.archTex = createDedicatedArchiveTextures();
+    this.archTex = createDedicatedArchiveTextures(this.deviceProfile.archiveTextureMaxSize);
     this.urbanBase = buildUrbanBase(this.mats);
     this.coreLandmarks = buildCoreLandmarks(this.mats, this.archTex);
-    this.outerLandmarks = buildOuterLandmarksAndUrbanFabric(this.mats, this.archTex);
+    this.outerLandmarks = buildOuterLandmarksAndUrbanFabric(this.mats, this.archTex, {
+      smokePuffScale: this.deviceProfile.smokePuffScale,
+    });
     this.traffic = buildTrafficSystem(this.mats);
     this.landmarkRegistry = new LandmarkRegistry(LANDMARKS);
     this.landmarkRegistry.indexSceneGraph(this.coreLandmarks.group);
@@ -332,8 +351,8 @@ export class TaihokuEngine {
       ...this.outerLandmarks.interactables,
     ];
 
-    // Enable crisp architectural shadows across all visible landmark & streetscape meshes on hardware GPUs
-    if (!this.isSoftwareGl) {
+    // Enable architectural shadows only when device profile permits real-time shadows
+    if (this.deviceProfile.enableShadows) {
       const enableShadows = (root: THREE.Object3D) => {
         root.traverse((obj) => {
           if (obj instanceof THREE.Mesh && obj.visible && !obj.userData?.landmarkId) {
@@ -346,24 +365,31 @@ export class TaihokuEngine {
       enableShadows(this.outerLandmarks.group);
     }
 
-    // Pre-warm shaders on hardware GPUs (skip on software WebGL per skill guideline)
-    if (!this.isSoftwareGl) {
+    // Pre-warm shaders on desktop hardware GPUs (skip on mobile/software WebGL to avoid boot stall)
+    if (!this.isSoftwareGl && this.deviceProfile.tier === 'desktop') {
       this.renderer.compile(this.scene, this.camera);
     }
 
     // Boot Zero-Copy Web Worker PBR Texture Synthesizer asynchronously
-    this.cancelWorker = this.mats.bootWorkerTextures(this.renderer, this.isSoftwareGl, () => {
-      if (this.isDisposed) return;
-      this.applyEra(this.currentEra);
-      this.callbacks.onStatsReady({
-        isSoftwareGl: this.isSoftwareGl,
-        workerReady: true,
-        landmarkCount: LANDMARKS.length,
-      });
-    });
+    this.cancelWorker = this.mats.bootWorkerTextures(
+      this.renderer,
+      this.isSoftwareGl,
+      () => {
+        if (this.isDisposed) return;
+        this.applyEra(this.currentEra);
+        this.callbacks.onStatsReady({
+          isSoftwareGl: this.isSoftwareGl,
+          deviceTier: this.deviceProfile.tier,
+          workerReady: true,
+          landmarkCount: LANDMARKS.length,
+        });
+      },
+      this.deviceProfile.pbrTextureSize
+    );
 
     this.callbacks.onStatsReady({
       isSoftwareGl: this.isSoftwareGl,
+      deviceTier: this.deviceProfile.tier,
       workerReady: false,
       landmarkCount: LANDMARKS.length,
     });
@@ -383,8 +409,14 @@ export class TaihokuEngine {
     this.lastTime = performance.now();
     this.scheduleNextFrame();
 
-    // Load any completed Blender/Cycles Tier S `.glb` landmark overrides asynchronously
-    void this.landmarkRegistry.loadTierSOverrides({ enableShadows: !this.isSoftwareGl });
+    // Load active-era Blender Tier S `.glb` overrides with zero-loss texture dedup & device concurrency caps
+    void this.landmarkRegistry.loadTierSOverrides({
+      enableShadows: this.deviceProfile.enableShadows,
+      maxConcurrentGlbs: this.deviceProfile.maxConcurrentGlbs,
+      streamRadiusM: this.deviceProfile.glbStreamRadiusM,
+      era: this.currentEra,
+      cameraPos: this.camera.position,
+    });
 
     // Expose non-visual deterministic hook for automated verification
     (window as unknown as Record<string, unknown>).__taihokuEngine = this;
@@ -415,6 +447,7 @@ export class TaihokuEngine {
     }
 
     this.applyLighting(this.currentLighting);
+    void this.landmarkRegistry.syncEraAndDistanceStreaming(era, this.camera.position);
   }
 
   public setLighting(mode: LightingMode) {
@@ -518,8 +551,24 @@ export class TaihokuEngine {
     this.outerLandmarks.setNightIllumination(nightFactor, blackout);
     this.traffic.setNightHeadlights(nightFactor);
     const dim = 1 - blackout * 0.65;
-    for (const pl of this.nightAccentLights) {
-      pl.intensity = nightFactor * 720 * dim;
+    const desiredLightCount =
+      nightFactor > 0.01
+        ? Math.min(this.deviceProfile.maxNightPointLights, this.nightAccentLights.length)
+        : 0;
+    if (desiredLightCount !== this.attachedNightLightCount) {
+      for (let i = 0; i < this.nightAccentLights.length; i++) {
+        const pl = this.nightAccentLights[i];
+        const shouldAttach = i < desiredLightCount;
+        if (shouldAttach && pl.parent !== this.scene) {
+          this.scene.add(pl);
+        } else if (!shouldAttach && pl.parent === this.scene) {
+          this.scene.remove(pl);
+        }
+      }
+      this.attachedNightLightCount = desiredLightCount;
+    }
+    for (let i = 0; i < desiredLightCount; i++) {
+      this.nightAccentLights[i].intensity = nightFactor * 720 * dim;
     }
   }
 
@@ -671,14 +720,18 @@ export class TaihokuEngine {
     }
   };
 
-  private emitProjectedLabels() {
+  private emitProjectedLabels(force = false) {
     if (!this.overlays.showCho1940 && !this.overlays.showModernRoads) {
-      this.callbacks.onLabelsUpdate([]);
+      if (force || this.lastLabelsSignature !== 'EMPTY') {
+        this.lastLabelsSignature = 'EMPTY';
+        this.callbacks.onLabelsUpdate([]);
+      }
       return;
     }
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     const out: ProjectedLabel[] = [];
+    let sig = '';
 
     for (const d of DISTRICT_LABELS) {
       this._proj.set(d.x, 20, d.z).project(this.camera);
@@ -690,8 +743,8 @@ export class TaihokuEngine {
         this._proj.y >= -0.82 &&
         this._proj.y <= 0.85;
       if (!visible) continue;
-      const sx = (this._proj.x * 0.5 + 0.5) * w;
-      const sy = (-this._proj.y * 0.5 + 0.5) * h;
+      const sx = Math.round((this._proj.x * 0.5 + 0.5) * w);
+      const sy = Math.round((-this._proj.y * 0.5 + 0.5) * h);
 
       const text = this.overlays.showCho1940 ? d.cho1940 : d.modernRoad;
       const subtext =
@@ -701,16 +754,21 @@ export class TaihokuEngine {
             ? d.romaji
             : '';
 
+      sig += `${d.id}:${sx},${sy},${text}|`;
       out.push({
         id: d.id,
         text,
         subtext,
-        x: Math.round(sx),
-        y: Math.round(sy),
+        x: sx,
+        y: sy,
         visible: true,
         kind: 'district',
       });
     }
+    if (!force && sig === this.lastLabelsSignature) {
+      return;
+    }
+    this.lastLabelsSignature = sig;
     this.callbacks.onLabelsUpdate(out);
   }
 
@@ -874,11 +932,15 @@ export class TaihokuEngine {
     canvas.removeEventListener('webglcontextlost', this.handleContextLost);
 
     this.controls.dispose();
+    this.landmarkRegistry.dispose();
     this.urbanBase.dispose();
     this.coreLandmarks.dispose();
     this.outerLandmarks.dispose();
     this.traffic.dispose();
+    this.skyDomeGeo.dispose();
     this.skyDomeMat.dispose();
+    this.scene.environment = null;
+    this.sceneEnvRT.dispose();
     this.archTex.dispose();
     this.mats.dispose();
     this.renderer.dispose();

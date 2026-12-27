@@ -60,7 +60,8 @@ export interface OuterLandmarksResult {
 
 export function buildOuterLandmarksAndUrbanFabric(
   mats: MaterialLibrary,
-  archTex: DedicatedArchiveTextures
+  archTex: DedicatedArchiveTextures,
+  options: { smokePuffScale?: number } = {}
 ): OuterLandmarksResult {
   const group = new THREE.Group();
   group.name = 'LOD1_LOD2_And_UrbanFabric';
@@ -76,6 +77,10 @@ export function buildOuterLandmarksAndUrbanFabric(
   const trackMat = <T extends THREE.Material>(m: T): T => {
     localMaterials.push(m);
     return m;
+  };
+  const trackTex = <T extends THREE.Texture>(t: T): T => {
+    localTextures.push(t);
+    return t;
   };
 
   const lmById = new Map(LANDMARKS.map((l) => [l.id, l]));
@@ -174,8 +179,8 @@ export function buildOuterLandmarksAndUrbanFabric(
   const ntuHosp = buildTaipeiHospitalDetailed(mats, archTex, track);
   registerLandmark('NTU_Hospital_Old', ntuHosp, 110, 38, 145);
 
-  // 20. Kikumoto Department Store (1932 菊元百貨「七重天」 — Historically Corrected NW Corner of Hengyang × Bo'ai!)
-  const kikumoto = buildKikumotoDeptStoreDetailed(mats, archTex, track, trackMat);
+  // 20. Kikumoto Department Store (1932 菊元百貨店「七重天」 — 榮町通 × 京町通西北角)
+  const kikumoto = buildKikumotoDeptStoreDetailed(mats, archTex, track, trackMat, trackTex);
   registerLandmark('Kikumoto_Dept_Store', kikumoto, 26, 35, 24);
 
   // 21. Taipei Broadcasting Bureau (1931 臺北放送局 — Classical 2-Story Ochre/Stucco Hall + Twin 44m Latticed Radio Towers!)
@@ -301,7 +306,12 @@ export function buildOuterLandmarksAndUrbanFabric(
   const sakaemachiDistrict = buildStreetDistrict(SAKAEMACHI_MANIFEST, mats, archTex, track, trackMat);
   const govFlanking = buildGovernorFlankingBuildings(mats, archTex, track, trackMat);
   const threeCampuses = buildThreeHeritageCampuses(mats, archTex, track, trackMat);
-  const airRaid1945 = buildAirRaid1945Aftermath(mats, track, trackMat);
+  const airRaid1945 = buildAirRaid1945Aftermath(
+    mats,
+    track,
+    trackMat,
+    options.smokePuffScale ?? 1.0
+  );
 
   for (const extra of [kyomachiHeritage, sakaemachiDistrict.group, govFlanking.group, threeCampuses]) {
     extra.traverse((child) => {

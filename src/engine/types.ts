@@ -2,6 +2,8 @@ export type EraId = '1938' | '1940' | '1945';
 
 export type LightingMode = 'day' | 'dusk' | 'night';
 
+export type DeviceTier = 'desktop' | 'tablet' | 'mobile';
+
 export type LodTier = 'LOD0' | 'LOD1' | 'LOD2';
 
 export type MaterialId =
@@ -108,6 +110,7 @@ export interface OverlayState {
 
 export interface EngineStats {
   isSoftwareGl: boolean;
+  deviceTier: DeviceTier;
   workerReady: boolean;
   landmarkCount: number;
 }

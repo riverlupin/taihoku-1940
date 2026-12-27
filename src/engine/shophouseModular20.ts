@@ -11,9 +11,7 @@ import {
 } from './roadNetwork';
 import {
   createArchedWallGeo,
-  createBaroquePedimentGeo,
   createGabledRoofGeo,
-  createShophouseSignboardKit,
   createTruncatedMansardGeo,
 } from './archGeometry';
 
@@ -543,9 +541,6 @@ export function buildModularShophouseSystem20(
   // Shared geometries for instancing (keeps draw calls low < 80 across 1,000+ plots!)
   const unitGableRoof = track(createGabledRoofGeo(1.06, 0.5, 1.06));
   const unitMansard = track(createTruncatedMansardGeo(1.0, 1.0, 0.62, 0.62, 1.0));
-  const gableCurveGeo = track(createBaroquePedimentGeo(1, 1, 1, 'curved'));
-  const gableTriGeo = track(createBaroquePedimentGeo(1, 1, 1, 'triangle'));
-  const gableStepGeo = track(createBaroquePedimentGeo(1, 1, 1, 'stepped'));
   const archArcadeGeo = track(createArchedWallGeo(7.2, 3.75, 0.52, 2, 2.4, 1.75));
 
   const totalPlots = plots.length;
@@ -558,24 +553,11 @@ export function buildModularShophouseSystem20(
 
   const kawaraRoofInst = new THREE.InstancedMesh(unitGableRoof, mats.photo.kawaraRoof, totalPlots);
   const mansardRoofInst = new THREE.InstancedMesh(unitMansard, archTex.mansardSlateCrisp, totalPlots);
-  const dormerInst = new THREE.InstancedMesh(unitBox, archTex.rusticatedCreamStone, totalPlots);
-  const gableCurveInst = new THREE.InstancedMesh(gableCurveGeo, archTex.rusticatedCreamStone, totalPlots);
-  const gableTriInst = new THREE.InstancedMesh(gableTriGeo, archTex.factoryRedBrick, totalPlots);
-  const gableStepInst = new THREE.InstancedMesh(gableStepGeo, archTex.rusticatedCreamStone, totalPlots);
   const artDecoCrownInst = new THREE.InstancedMesh(unitBox, archTex.rusticatedCreamStone, totalPlots * 2);
 
   // Wall buckets
   const buckets: PlotPlacement[][] = [[], [], [], [], []];
   for (const p of plots) buckets[p.wallVariant].push(p);
-
-  // Signboards attached directly in shophouse coordinates (16 vertical + 12 horizontal!)
-  const signKit = createShophouseSignboardKit();
-  localMaterials.push(...signKit.verticalMaterials, ...signKit.horizontalMaterials);
-  localTextures.push(...signKit.textures);
-  const vSignGeo = track(new THREE.BoxGeometry(0.14, 3.6, 0.92));
-  const hSignGeo = track(new THREE.BoxGeometry(4.4, 0.85, 0.14));
-  const vSignBuckets: Array<Array<[number, number, number, number]>> = signKit.verticalMaterials.map(() => []);
-  const hSignBuckets: Array<Array<[number, number, number, number]>> = signKit.horizontalMaterials.map(() => []);
 
   let pIdx = 0;
   let winIdx = 0;
@@ -584,10 +566,6 @@ export function buildModularShophouseSystem20(
   let archIdx = 0;
   let kawaraIdx = 0;
   let manIdx = 0;
-  let dormIdx = 0;
-  let gcIdx = 0;
-  let gtIdx = 0;
-  let gsIdx = 0;
   let adIdx = 0;
 
   for (let b = 0; b < 5; b++) {
@@ -677,13 +655,6 @@ export function buildModularShophouseSystem20(
         dummy.scale.set(p.w * 0.98, 2.55, p.d * 0.94);
         dummy.updateMatrix();
         mansardRoofInst.setMatrixAt(manIdx++, dummy.matrix);
-
-        const [dx, dz] = toWorldXZ(p.x, p.z, p.rotY, 0, p.d * 0.38);
-        dummy.position.set(dx, p.h + 1.15, dz);
-        dummy.rotation.set(0, p.rotY, 0);
-        dummy.scale.set(1.6, 1.45, 1.35);
-        dummy.updateMatrix();
-        dormerInst.setMatrixAt(dormIdx++, dummy.matrix);
       } else if (p.roofType === 'artdeco') {
         const [rx, rz] = toWorldXZ(p.x, p.z, p.rotY, 0, p.d * 0.47);
         dummy.position.set(rx, p.h + 0.72, rz);
@@ -696,7 +667,7 @@ export function buildModularShophouseSystem20(
         dummy.updateMatrix();
         artDecoCrownInst.setMatrixAt(adIdx++, dummy.matrix);
       } else {
-        // Pitched kawara tile roof behind pediment parapet
+        // Pitched kawara tile roof behind parapet
         const roofH = p.roofType === 'kawara' ? 2.15 : 1.75;
         const [rx, rz] = toWorldXZ(p.x, p.z, p.rotY, 0, p.roofType === 'kawara' ? 0.15 : -0.25);
         dummy.position.set(rx, p.h - 0.04, rz);
@@ -704,27 +675,6 @@ export function buildModularShophouseSystem20(
         dummy.scale.set(p.d * (p.roofType === 'kawara' ? 0.96 : 0.94), roofH * 2.0, p.w * 0.96);
         dummy.updateMatrix();
         kawaraRoofInst.setMatrixAt(kawaraIdx++, dummy.matrix);
-
-        if (p.roofType !== 'kawara') {
-          const [px, pz] = toWorldXZ(p.x, p.z, p.rotY, 0, p.d * 0.47);
-          dummy.position.set(px, p.h - 0.02, pz);
-          dummy.rotation.set(0, p.rotY, 0);
-          dummy.scale.set(p.w * 0.72, 1.65, 0.45);
-          dummy.updateMatrix();
-          if (p.roofType === 'curved') gableCurveInst.setMatrixAt(gcIdx++, dummy.matrix);
-          else if (p.roofType === 'triangle') gableTriInst.setMatrixAt(gtIdx++, dummy.matrix);
-          else gableStepInst.setMatrixAt(gsIdx++, dummy.matrix);
-        }
-      }
-
-      // Signboards anchored directly inside facade curb margin (zero floating over asphalt!)
-      if (p.hasVerticalSign) {
-        const [sx, sz] = toWorldXZ(p.x, p.z, p.rotY, p.w * 0.36, p.d * 0.5 + 0.52);
-        vSignBuckets[p.signIdx % vSignBuckets.length].push([sx, Math.min(6.4, p.h - 2.1), sz, p.rotY]);
-      }
-      if (p.hasHorizontalSign) {
-        const [hx, hz] = toWorldXZ(p.x, p.z, p.rotY, 0, p.d * 0.5 + 0.14);
-        hSignBuckets[p.signIdx % hSignBuckets.length].push([hx, 3.85, hz, p.rotY]);
       }
       pIdx++;
     });
@@ -743,10 +693,6 @@ export function buildModularShophouseSystem20(
   archBrickInst.count = archIdx;
   kawaraRoofInst.count = kawaraIdx;
   mansardRoofInst.count = manIdx;
-  dormerInst.count = 0;
-  gableCurveInst.count = 0;
-  gableTriInst.count = 0;
-  gableStepInst.count = 0;
   artDecoCrownInst.count = adIdx;
 
   // Placeholder massing rule: keep clean muted block silhouettes & windows; omit speculative signboards/ornaments on undocumented blocks
@@ -770,11 +716,6 @@ export function buildModularShophouseSystem20(
     inst.updateMatrix();
     group.add(inst);
   }
-  // Suppress unused variable warnings for intentionally disabled unverified signboards
-  void vSignGeo;
-  void hSignGeo;
-  void vSignBuckets;
-  void hSignBuckets;
 
   // Rear Courtyard Service/Residential Wings (後落) eliminating empty lawns inside city blocks!
   if (rearUnits.length > 0) {

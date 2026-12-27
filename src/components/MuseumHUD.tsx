@@ -38,7 +38,7 @@ interface MuseumHUDProps {
   onSelectLandmarkFromDirectory: (landmark: LandmarkRecord) => void;
 }
 
-export const MuseumHUD: React.FC<MuseumHUDProps> = ({
+export const MuseumHUD: React.FC<MuseumHUDProps> = React.memo(({
   era,
   lighting,
   activeBookmark,
@@ -323,4 +323,4 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       </div>
     </>
   );
-};
+});
