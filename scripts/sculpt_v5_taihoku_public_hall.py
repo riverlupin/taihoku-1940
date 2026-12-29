@@ -42,6 +42,7 @@ MAT_SPECS = [
     ("Recess_Shadow",       (0.05, 0.05, 0.06, 1.0), 0.92, 0.0),  # 9: 深陰影內凹面
     ("Lantern_AmberGlass",  (0.92, 0.84, 0.58, 1.0), 0.28, 0.0),  # 10: 車寄與廣場壁燈暖黃鑲嵌玻璃
     ("Stucco_Ceiling",      (0.88, 0.86, 0.81, 1.0), 0.76, 0.0),  # 11: 車寄拱頂天花板灰泥
+    ("Beitou_2F_DarkBrown", (0.36, 0.30, 0.25, 1.0), 0.78, 0.0),  # 12: 2F 切角陽臺與下段暖褐深棕面磚跳色帶 (實照11)
 ]
 
 
@@ -603,29 +604,29 @@ def build_taihoku_public_hall(bm, target_round=4):
     # Top molding cap
     add_box(bm, pc_x1 - 0.20, 0.0, pc_z + 1.12, 0.56, pc_y * 2.0 + 0.36, 0.14, mat_idx=5)
 
-    # 1b. EAST STEPPED FRONT FACADE TIERS (exact 1936 正立面圖 & 04 photo!)
-    # Tier 1: 1F–2F Front Lobby & 2F Chamfered Balcony Loggia (x in [+41.0, +48.5], y in [-14.2, +14.2], z in [0, 11.2])
+    # 1b. EAST STEPPED FRONT FACADE TIERS (exact 1936 正立面圖 & photo 11 2-tone color zoning!)
+    # Tier 1: 1F Wash-stone podium + 2F WARM DARK-BROWN BEITOU TILE BAND (mat_idx=12, matching photo 11!)
     add_box(bm, 44.75, 0.0, 2.75, 7.5, 28.4, 5.50, mat_idx=1)     # 1F Wash-stone podium
-    add_box(bm, 44.20, 0.0, 8.35, 6.4, 28.4, 5.70, mat_idx=0)     # 2F Beitou tile block
-    # Iconic 2F Chamfered-Corner Balcony Loggia Canopy (x in [+45.5, +49.0], y in [-8.4, +8.4], z in [9.6, 11.3]!)
+    add_box(bm, 44.20, 0.0, 8.35, 6.4, 28.4, 5.70, mat_idx=12)    # 2F Warm dark-brown brick band (photo 11!)
+    # Iconic 2F Chamfered-Corner Balcony Loggia Canopy (mat_idx=12 dark brown brick matching photo 11!)
     log_pts = [
         (45.5, -8.4), (47.9, -8.4), (49.1, -7.0),
         (49.1,  7.0), (47.9,  8.4), (45.5,  8.4),
     ]
-    add_prism_xy(bm, log_pts, 9.65, 11.35, mat_idx=0)
+    add_prism_xy(bm, log_pts, 9.65, 11.35, mat_idx=12)
     add_prism_xy(bm, [(x + 0.12 if x > 47 else x, y * 1.015) for x, y in log_pts], 11.35, 11.65, mat_idx=5)
     # Recessed balcony piers supporting the loggia canopy (4 open doorway bays matching photo 11 & 48!)
     for py_l in (-6.8, -3.4, 0.0, 3.4, 6.8):
-        add_box(bm, 48.2, py_l, 7.85, 0.72, 0.68, 3.65, mat_idx=0)
+        add_box(bm, 48.2, py_l, 7.85, 0.72, 0.68, 3.65, mat_idx=12)
 
-    # Tier 2: Flanking 3F Outer Stepped Wing Shoulders — lowered to z=14.8m (matching photo 11 & 57!)
-    # so BOTH diamond 方勝 grilles & 3F mini-roofed corner windows on Tier 3 (x=33.8) are 100% UNOBSTRUCTED!
+    # Tier 2: Flanking 3F Outer Stepped Wing Shoulders — 2F lower dark-brown band + 3F olive-green Beitou defense tile (photo 11!)
     for sy_w in (-1.0, 1.0):
         add_box(bm, 37.4, sy_w * 16.4, 2.75, 7.2, 3.8, 5.50, mat_idx=1)
-        add_box(bm, 37.4, sy_w * 16.4, 10.15, 7.2, 3.8, 9.30, mat_idx=0)
-    # Center base below the 6 arched windows rises only to 2F balcony roof (z=11.35) so ALL 6 arches + diamond grilles are 100% UNOBSTRUCTED!
+        add_box(bm, 37.4, sy_w * 16.4, 8.35, 7.2, 3.8, 5.70, mat_idx=12)   # 2F warm brown zone
+        add_box(bm, 37.4, sy_w * 16.4, 13.00, 7.2, 3.8, 3.60, mat_idx=0)   # 3F olive-green Beitou tile
+    # Center base below the 6 arched windows rises only to 2F balcony roof (z=11.35)
     add_box(bm, 37.4, 0.0, 2.75, 7.2, 29.0, 5.50, mat_idx=1)
-    add_box(bm, 37.4, 0.0, 8.42, 7.2, 29.0, 5.85, mat_idx=0)
+    add_box(bm, 37.4, 0.0, 8.42, 7.2, 29.0, 5.85, mat_idx=12)
 
     # Tier 3: Monumental Central Stepped Gable Wall (x in [+26.0, +33.8], y in [-22.4, +22.4])
     add_box(bm, 29.9, 0.0, 2.75, 7.8, 44.8, 5.50, mat_idx=1)
@@ -751,7 +752,7 @@ def build_taihoku_public_hall(bm, target_round=4):
         add_green_tile_canopy(bm, (33.82, sy * 12.6 - 1.35), (33.82, sy * 12.6 + 1.35), (1, 0),
                               z_wall=13.75, depth=0.95, drop=0.42, mat_green=2, barrel_tiles=detail_r6)
     # R5: 2F Front Balcony Red-Terracotta Parapet positioned accurately below the 6 arches + along chamfered loggia crown (photo 11!)
-    add_box(bm, 35.40, 0.0, 11.75, 0.55, 22.8, 0.95, mat_idx=0)
+    add_box(bm, 35.40, 0.0, 11.75, 0.55, 22.8, 0.95, mat_idx=12)
     add_parapet_red_coping(bm, (35.40, -11.4), (35.40, +11.4), 12.22, width=0.58, mat_terra=2, barrel_tiles=detail_r6)
     # Carved pale-stone commemorative tablet centered below the 6 arches on the 2F balcony parapet (visible in photo 11!)
     add_box(bm, 35.72, 0.0, 11.75, 0.14, 2.35, 0.72, mat_idx=1)

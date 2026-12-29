@@ -53,20 +53,22 @@ def build_pbr_materials():
     on GimoCenter RTX 2060 OptiX AgX with ZERO stretched UVs and ZERO washed-out highlights!
     """
     # (name, sRGB_tint, rough, metal, pbr_folder, scale, mix_fac, bump_str, coat)
-    # Calibrated for real Cycles AgX physical sunlight (rich authentic 1936 tones matching photo 11, 14, 18!)
+    # 6-COLOR REAL-PHOTO CALIBRATED PALETTE (sampled directly from photo 11, 14, 18 + BOCH heritage specs!)
+    # Neutral midday Taipei sky + TRUE olive-sage-green Beitou defense tiles + warm dark-brown 2F band!
     specs = [
-        ("Beitou_DefenseTile", (0.31, 0.28, 0.22), 0.78, 0.00, "red_brick",       0.62, 0.62, 0.80, 0.0),  # 0: 北投淺綠卡其國防色面磚 (rich countable courses!)
-        ("WashStone_Podium",   (0.64, 0.62, 0.54), 0.76, 0.00, "washed_stucco",   0.35, 0.70, 0.42, 0.0),  # 1: 1F 米黃水平分縫洗石子 (high contrast vs tile!)
-        ("Terracotta_Relief",  (0.38, 0.16, 0.10), 0.72, 0.00, "red_brick",       0.75, 0.72, 0.55, 0.0),  # 2: 紅陶花磚／方勝／壓頂紅瓦
-        ("Glazed_GreenTile",   (0.06, 0.26, 0.13), 0.16, 0.05, "black_slate",     0.80, 0.85, 0.30, 0.85), # 3: 中式深綠釉琉璃瓦雨庇
-        ("Roof_SageMetal",     (0.24, 0.37, 0.26), 0.46, 0.32, "oxidized_copper", 0.18, 0.68, 0.32, 0.0),  # 4: 淺灰綠低坡金屬大屋頂
-        ("Concrete_Trim",      (0.49, 0.46, 0.40), 0.78, 0.00, "washed_stucco",   0.50, 0.72, 0.35, 0.0),  # 5: 斬石子線腳／窗框
-        ("Bronze_SteelFrame",  (0.08, 0.09, 0.08), 0.34, 0.72, None,              1.00, 1.00, 0.00, 0.0),  # 6: 深黑銅／鋼窗框
-        ("Glass_Dark",         (0.03, 0.07, 0.11), 0.05, 0.15, None,              1.00, 1.00, 0.00, 0.88), # 7: 深色反光玻璃
-        ("Granite_Plaza",      (0.38, 0.38, 0.36), 0.82, 0.00, "gray_granite",    0.25, 0.65, 0.42, 0.0),  # 8: 廣場花崗石地坪與階梯
-        ("Recess_Shadow",      (0.02, 0.02, 0.03), 0.96, 0.00, None,              1.00, 1.00, 0.00, 0.0),  # 9: 深陰影內凹
-        ("Lantern_AmberGlass", (0.95, 0.78, 0.38), 0.25, 0.00, None,              1.00, 1.00, 0.00, 0.0),  # 10: 暖黃壁燈玻璃
-        ("Stucco_Ceiling",     (0.68, 0.66, 0.60), 0.84, 0.00, "washed_stucco",   0.40, 0.75, 0.22, 0.0),  # 11: 車寄拱頂天花板
+        ("Beitou_DefenseTile",  (0.41, 0.45, 0.35), 0.78, 0.00, "red_brick",       0.62, 0.85, 0.82, 0.0),  # 0: 北投淺橄欖綠國防色抓紋面磚 (TRUE G>R>B!)
+        ("WashStone_Podium",    (0.74, 0.74, 0.67), 0.76, 0.00, "washed_stucco",   0.35, 0.75, 0.40, 0.0),  # 1: 1F 淺灰綠米白洗石子 (#c4bdaa)
+        ("Terracotta_Relief",   (0.56, 0.23, 0.14), 0.70, 0.00, "red_brick",       0.75, 0.80, 0.55, 0.0),  # 2: 磚紅陶土壓頂瓦／方勝／鳳梨花磚
+        ("Glazed_GreenTile",    (0.06, 0.34, 0.17), 0.14, 0.05, "black_slate",     0.80, 0.90, 0.32, 0.90), # 3: 亮面深翠綠中式琉璃瓦雨庇
+        ("Roof_SageMetal",      (0.24, 0.43, 0.31), 0.44, 0.32, "oxidized_copper", 0.18, 0.78, 0.34, 0.0),  # 4: 青灰綠站縫金屬大屋頂
+        ("Concrete_Trim",       (0.56, 0.56, 0.50), 0.78, 0.00, "washed_stucco",   0.50, 0.78, 0.35, 0.0),  # 5: 斬石子窗框／線腳
+        ("Bronze_SteelFrame",   (0.08, 0.11, 0.09), 0.34, 0.72, None,              1.00, 1.00, 0.00, 0.0),  # 6: 深墨綠銅／鋼窗框
+        ("Glass_Dark",          (0.03, 0.08, 0.13), 0.05, 0.15, None,              1.00, 1.00, 0.00, 0.90), # 7: 深色反光玻璃
+        ("Granite_Plaza",       (0.42, 0.43, 0.41), 0.82, 0.00, "gray_granite",    0.25, 0.70, 0.40, 0.0),  # 8: 廣場花崗石地坪
+        ("Recess_Shadow",       (0.02, 0.02, 0.03), 0.96, 0.00, None,              1.00, 1.00, 0.00, 0.0),  # 9: 深陰影內凹
+        ("Lantern_AmberGlass",  (0.95, 0.78, 0.38), 0.25, 0.00, None,              1.00, 1.00, 0.00, 0.0),  # 10: 暖黃壁燈玻璃
+        ("Stucco_Ceiling",      (0.72, 0.72, 0.66), 0.84, 0.00, "washed_stucco",   0.40, 0.78, 0.22, 0.0),  # 11: 車寄拱頂天花板
+        ("Beitou_2F_DarkBrown", (0.34, 0.26, 0.21), 0.76, 0.00, "red_brick",       0.62, 0.85, 0.80, 0.0),  # 12: 2F 切角陽臺與下段暖褐深棕面磚跳色帶 (#5d4e45!)
     ]
 
     mats = []
@@ -104,16 +106,17 @@ def build_pbr_materials():
                 t_alb.projection_blend = 0.20
                 nt.links.new(mp.outputs["Vector"], t_alb.inputs["Vector"])
 
-                # Desaturate source brick slightly then tint with historical color via Mix
+                # Desaturate source brick to pure luminance texture & MULTIPLY with calibrated historical hue!
+                # This preserves crisp brick-to-brick & mortar variation WITHOUT warm red-brick bleed!
                 hsv = nt.nodes.new("ShaderNodeHueSaturation")
-                hsv.inputs["Saturation"].default_value = 0.25 if name == "Beitou_DefenseTile" else 0.55
-                hsv.inputs["Value"].default_value = 1.0
+                hsv.inputs["Saturation"].default_value = 0.05 if name in ("Beitou_DefenseTile", "Beitou_2F_DarkBrown") else 0.35
+                hsv.inputs["Value"].default_value = 1.45 if name in ("Beitou_DefenseTile", "Beitou_2F_DarkBrown") else 1.25
                 nt.links.new(t_alb.outputs["Color"], hsv.inputs["Color"])
 
                 mix = nt.nodes.new("ShaderNodeMix")
                 mix.data_type = 'RGBA'
-                mix.blend_type = 'MULTIPLY' if name != "Beitou_DefenseTile" else 'MIX'
-                mix.inputs["Factor"].default_value = mix_fac
+                mix.blend_type = 'MULTIPLY'
+                mix.inputs["Factor"].default_value = 0.92
                 nt.links.new(hsv.outputs["Color"], mix.inputs["A"])
                 mix.inputs["B"].default_value = lin_col
                 nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
@@ -202,7 +205,7 @@ def configure_cycles_nishita(scene, samples=28, res_x=1280, res_y=720):
         scene.view_settings.look = 'AgX - Medium High Contrast'
     except Exception:
         pass
-    scene.view_settings.exposure = -2.6
+    scene.view_settings.exposure = -3.1  # Crisp neutral midday Taipei daylight (zero warm washout!)
     if not scene.world:
         scene.world = bpy.data.worlds.new("TaihokuSky")
     scene.world.use_nodes = True
@@ -214,10 +217,10 @@ def configure_cycles_nishita(scene, samples=28, res_x=1280, res_y=720):
     sky = nt.nodes.new("ShaderNodeTexSky")
     sky.sky_type = 'NISHITA'
     sky.sun_disc = True
-    sky.sun_elevation = math.radians(34.0)
-    sky.sun_rotation = math.radians(140.0)
-    sky.air_density = 1.15
-    sky.dust_density = 1.10
+    sky.sun_elevation = math.radians(52.0)  # Clean midday blue sky matching photo 11!
+    sky.sun_rotation = math.radians(135.0)
+    sky.air_density = 1.00
+    sky.dust_density = 0.85
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
