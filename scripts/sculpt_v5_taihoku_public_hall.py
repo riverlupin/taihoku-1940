@@ -364,20 +364,24 @@ def add_moorish_window(bm, center_pos, normal_dir, width, height, arched=True,
         bo._add_tube_along_pts(bm, pts_arch, 0.12 if relief_detail else 0.09, sides=6,
                                mat_idx=mat_trim, smooth_spline=False)
         if relief_detail:
-            # Sculpted Taiwanese pineapple/botanical rosette medallion inside the arched tympanum (photo 11 & 48!)
-            med_c = xf @ Vector((0.12, 0.0, z_sp + r * 0.52))
-            bo.add_frieze_cartouche(bm, med_c, n, width=width * 0.72, height=r * 0.78,
-                                    depth=0.14, mat_ornament=mat_terra)
+            # Subtle solid low-relief pale-stone botanical/pineapple medallion (matching real photo 12 & 31 — cap=True, zero hollow dark keyhole!)
+            med_c = xf @ Vector((0.06, 0.0, z_sp + r * 0.46))
+            bo._add_tube_along_pts(bm, [med_c, med_c + n * 0.06], width * 0.27, sides=12,
+                                   mat_idx=mat_trim, cap=True, smooth_spline=False)
+            lbox(0.11, 0.0, z_sp + r * 0.46, 0.04, width * 0.14, r * 0.48, mat_trim)
+            lbox(0.11, 0.0, z_sp + r * 0.46, 0.04, width * 0.38, r * 0.14, mat_trim)
     else:
         lbox(0.12, 0.0, +hh + 0.09, 0.24, width + 0.28, 0.16, mat_trim)
 
     if spandrel_h > 0.1:
-        # Recessed decorative red-terracotta geometric spandrel panel below window sill (photos 14, 18, 57!)
-        lbox(0.06, 0.0, -hh - 0.16 - spandrel_h * 0.5, 0.10, width, spandrel_h, mat_terra)
+        # Subtle recessed terracotta mosaic spandrel panel below window sill (matches restrained look of photo 12 & 38!)
+        sz_c = -hh - 0.16 - spandrel_h * 0.5
+        lbox(0.05, 0.0, sz_c, 0.08, width * 0.96, spandrel_h * 0.92, mat_terra)
         if relief_detail:
-            # 3D diagonal diamond relief inside the terracotta spandrel tile!
-            for dy_s in (-0.24, 0.0, 0.24):
-                lbox(0.11, dy_s * width, -hh - 0.16 - spandrel_h * 0.5, 0.08, 0.12, spandrel_h * 0.65, mat_trim)
+            lbox(0.08, -width * 0.44, sz_c, 0.05, 0.08, spandrel_h * 0.88, mat_trim)
+            lbox(0.08, +width * 0.44, sz_c, 0.05, 0.08, spandrel_h * 0.88, mat_trim)
+            lbox(0.08, 0.0, sz_c + spandrel_h * 0.40, 0.05, width * 0.92, 0.08, mat_trim)
+            lbox(0.08, 0.0, sz_c - spandrel_h * 0.40, 0.05, width * 0.92, 0.08, mat_trim)
 
 
 def add_oculus_window(bm, center_pos, normal_dir, radius=0.72, mat_trim=5, mat_glass=7,
@@ -604,29 +608,30 @@ def build_taihoku_public_hall(bm, target_round=4):
     # Top molding cap
     add_box(bm, pc_x1 - 0.20, 0.0, pc_z + 1.12, 0.56, pc_y * 2.0 + 0.36, 0.14, mat_idx=5)
 
-    # 1b. EAST STEPPED FRONT FACADE TIERS (exact 1936 正立面圖 & photo 11 2-tone color zoning!)
-    # Tier 1: 1F Wash-stone podium + 2F WARM DARK-BROWN BEITOU TILE BAND (mat_idx=12, matching photo 11!)
+    # 1b. EAST STEPPED FRONT FACADE TIERS (verified against crisp sunlit photos 12, 13, 31, 38!)
+    # Tier 1 & 2F Chamfered Balcony Loggia use the SAME unified Beitou olive-khaki defense tile (mat_idx=0) — NOT dark chocolate brown!
     add_box(bm, 44.75, 0.0, 2.75, 7.5, 28.4, 5.50, mat_idx=1)     # 1F Wash-stone podium
-    add_box(bm, 44.20, 0.0, 8.35, 6.4, 28.4, 5.70, mat_idx=12)    # 2F Warm dark-brown brick band (photo 11!)
-    # Iconic 2F Chamfered-Corner Balcony Loggia Canopy (mat_idx=12 dark brown brick matching photo 11!)
+    add_box(bm, 44.20, 0.0, 8.35, 6.4, 28.4, 5.70, mat_idx=0)     # 2F unified Beitou tile
+    # Upper flush parapet wall rising behind the 2F chamfered loggia to z=12.6m (matching close-up photo 38!)
+    add_box(bm, 43.20, 0.0, 11.85, 4.4, 21.6, 1.50, mat_idx=0)
+    # Iconic 2F Chamfered-Corner Balcony Loggia Canopy (plain dark grey-green eave trim, NO red tiles on brow, photo 38!)
     log_pts = [
         (45.5, -8.4), (47.9, -8.4), (49.1, -7.0),
         (49.1,  7.0), (47.9,  8.4), (45.5,  8.4),
     ]
-    add_prism_xy(bm, log_pts, 9.65, 11.35, mat_idx=12)
-    add_prism_xy(bm, [(x + 0.12 if x > 47 else x, y * 1.015) for x, y in log_pts], 11.35, 11.65, mat_idx=5)
-    # Recessed balcony piers supporting the loggia canopy (4 open doorway bays matching photo 11 & 48!)
+    add_prism_xy(bm, log_pts, 9.55, 10.95, mat_idx=0)
+    add_prism_xy(bm, [(x + 0.14 if x > 47 else x, y * 1.018) for x, y in log_pts], 10.95, 11.28, mat_idx=6)
+    # Recessed balcony piers supporting the loggia canopy (4 open doorway bays matching photo 12 & 38!)
     for py_l in (-6.8, -3.4, 0.0, 3.4, 6.8):
-        add_box(bm, 48.2, py_l, 7.85, 0.72, 0.68, 3.65, mat_idx=12)
+        add_box(bm, 48.2, py_l, 7.65, 0.72, 0.68, 3.85, mat_idx=0)
 
-    # Tier 2: Flanking 3F Outer Stepped Wing Shoulders — 2F lower dark-brown band + 3F olive-green Beitou defense tile (photo 11!)
+    # Tier 2: Flanking 3F Outer Stepped Wing Shoulders — unified Beitou olive-khaki defense tile (photo 12 & 38!)
     for sy_w in (-1.0, 1.0):
         add_box(bm, 37.4, sy_w * 16.4, 2.75, 7.2, 3.8, 5.50, mat_idx=1)
-        add_box(bm, 37.4, sy_w * 16.4, 8.35, 7.2, 3.8, 5.70, mat_idx=12)   # 2F warm brown zone
-        add_box(bm, 37.4, sy_w * 16.4, 13.00, 7.2, 3.8, 3.60, mat_idx=0)   # 3F olive-green Beitou tile
+        add_box(bm, 37.4, sy_w * 16.4, 10.15, 7.2, 3.8, 9.30, mat_idx=0)
     # Center base below the 6 arched windows rises only to 2F balcony roof (z=11.35)
     add_box(bm, 37.4, 0.0, 2.75, 7.2, 29.0, 5.50, mat_idx=1)
-    add_box(bm, 37.4, 0.0, 8.42, 7.2, 29.0, 5.85, mat_idx=12)
+    add_box(bm, 37.4, 0.0, 8.42, 7.2, 29.0, 5.85, mat_idx=0)
 
     # Tier 3: Monumental Central Stepped Gable Wall (x in [+26.0, +33.8], y in [-22.4, +22.4])
     add_box(bm, 29.9, 0.0, 2.75, 7.8, 44.8, 5.50, mat_idx=1)
@@ -727,42 +732,37 @@ def build_taihoku_public_hall(bm, target_round=4):
         add_diamond_fangsheng_grille(bm, (33.82, sy_d * 13.85, 16.55), (1, 0),
                                      w=1.85, h=2.75, mat_terra=2, detailed=detail_r5)
 
-    # 2c. 1940 HISTORICAL TAIPEI CITY EMBLEM (臺北市章圓徽 — ZERO post-war '中山堂' characters, per 1940 photo 48!)
-    emb_c = Vector((33.85, 0.0, 21.65))
-    bo._add_tube_along_pts(bm, [emb_c, emb_c + Vector((0.20, 0, 0))], 0.72, sides=16, mat_idx=5, smooth_spline=False)
+    # 2c. 1940 HISTORICAL TAIPEI CITY EMBLEM (subtle pale low-relief stone disk per 1940 photo 48 — NO bulky red Baroque cartouche!)
+    emb_c = Vector((33.84, 0.0, 21.65))
+    bo._add_tube_along_pts(bm, [emb_c, emb_c + Vector((0.12, 0, 0))], 0.56, sides=16, mat_idx=5, cap=True, smooth_spline=False)
     if detail_r5:
-        bo.add_frieze_cartouche(bm, emb_c + Vector((0.08, 0, 0)), (1, 0),
-                                width=1.35, height=1.35, depth=0.22, mat_ornament=2)
-        # Sculpted Art-Deco keystone crest at gable apex (visible in 1940 photo 48!)
-        add_box(bm, 33.92, 0.0, 23.30, 0.30, 0.75, 0.95, mat_idx=5)
+        bo._add_tube_along_pts(bm, [emb_c + Vector((0.10, 0, 0)), emb_c + Vector((0.17, 0, 0))], 0.34, sides=12, mat_idx=0, cap=True, smooth_spline=False)
+        # Subtle pale keystone crest at gable apex (visible in 1940 photo 48 & 12!)
+        add_box(bm, 33.88, 0.0, 23.38, 0.16, 0.55, 0.72, mat_idx=5)
 
-    # 2d. 2F Balcony Recessed Loggia Doors + Flanking 2F/3F Corner Bay Windows with Mini Tiled Canopies!
+    # 2d. 2F Balcony Recessed Loggia Doors + Flanking 2F/3F Corner Bay Windows with plain dark grey-green hoods (photo 12 & 38!)
     for wy_b in (-5.1, -1.7, 1.7, 5.1):
-        add_moorish_window(bm, (47.42, wy_b, 7.80), (1, 0), width=1.65, height=3.15,
+        add_moorish_window(bm, (47.42, wy_b, 7.75), (1, 0), width=1.65, height=3.15,
                            arched=False, n_cols=2, n_rows=3, relief_detail=detail_r5)
-    # Flanking 2F windows on Tier 1 (x = 47.42 -> outer wings y = ±11.2) + 3F mini-roofed bay windows (x=33.82, y=±13.85)
     for sy in (-1.0, 1.0):
-        add_moorish_window(bm, (47.42, sy * 11.2, 7.80), (1, 0), width=1.65, height=2.65,
+        add_moorish_window(bm, (47.42, sy * 11.2, 7.75), (1, 0), width=1.65, height=2.65,
                            arched=False, n_cols=2, n_rows=3, relief_detail=detail_r5)
         add_moorish_window(bm, (48.52, sy * 11.2, 3.00), (1, 0), width=1.60, height=2.60,
                            arched=False, n_cols=2, n_rows=3, relief_detail=detail_r5)
-        # 3F stepped window with mini pitched tiled roof below the diamond grille (centered at y=±12.6, photo 11 & 57!)
+        # 3F stepped window with subtle dark grey-green concrete hood below diamond grille (photo 12 & 13 — NOT bright red!)
         add_moorish_window(bm, (33.82, sy * 12.6, 12.25), (1, 0), width=1.85, height=2.25,
                            arched=False, n_cols=2, n_rows=2, relief_detail=detail_r5)
         add_green_tile_canopy(bm, (33.82, sy * 12.6 - 1.35), (33.82, sy * 12.6 + 1.35), (1, 0),
-                              z_wall=13.75, depth=0.95, drop=0.42, mat_green=2, barrel_tiles=detail_r6)
-    # R5: 2F Front Balcony Red-Terracotta Parapet positioned accurately below the 6 arches + along chamfered loggia crown (photo 11!)
-    add_box(bm, 35.40, 0.0, 11.75, 0.55, 22.8, 0.95, mat_idx=12)
-    add_parapet_red_coping(bm, (35.40, -11.4), (35.40, +11.4), 12.22, width=0.58, mat_terra=2, barrel_tiles=detail_r6)
-    # Carved pale-stone commemorative tablet centered below the 6 arches on the 2F balcony parapet (visible in photo 11!)
-    add_box(bm, 35.72, 0.0, 11.75, 0.14, 2.35, 0.72, mat_idx=1)
-    # Red terracotta barrel coping crowning the 2F Chamfered Balcony Loggia front & angled edges (photo 11!)
-    add_parapet_red_coping(bm, (49.1, -7.0), (49.1, +7.0), 11.65, width=0.44, mat_terra=2, barrel_tiles=detail_r6)
-    add_parapet_red_coping(bm, (47.9, -8.4), (49.1, -7.0), 11.65, width=0.44, mat_terra=2, barrel_tiles=detail_r6)
-    add_parapet_red_coping(bm, (47.9, +8.4), (49.1, +7.0), 11.65, width=0.44, mat_terra=2, barrel_tiles=detail_r6)
-    # Delicate bronze wall lanterns flanking the 2F chamfered loggia pillars (photo 11!)
+                              z_wall=13.75, depth=0.85, drop=0.35, mat_green=6, barrel_tiles=False)
+    # 2F Upper Flush Parapet Wall Orange-Red Terracotta Coping + 5 Proud Ridge Tabs (exact close-up photo 38!)
+    add_parapet_red_coping(bm, (45.35, -10.8), (45.35, +10.8), 12.60, width=0.52, mat_terra=2, barrel_tiles=detail_r6)
+    for ty in (-9.6, -4.8, 0.0, 4.8, 9.6):
+        add_box(bm, 45.65, ty, 12.72, 0.45, 0.38, 0.32, mat_idx=2)
+    # Subtle pale-stone horizontal panel centered below the 2F parapet coping (photo 38!)
+    add_box(bm, 45.42, 0.0, 12.15, 0.10, 2.20, 0.65, mat_idx=5)
+    # Subtle dark bronze carriage sconces on 2F loggia piers (photo 38!)
     for ly_b in (-6.8, 0.0, 6.8):
-        add_wall_lantern(bm, (48.56, ly_b, 8.20), (1, 0), h=0.62, w=0.26)
+        add_wall_lantern(bm, (48.56, ly_b, 8.20), (1, 0), h=0.48, w=0.22, mat_iron=6, mat_amber=6)
 
     # 2e. Flanking Far-Left & Far-Right Tall Vertical 3-Story Arched Stair Windows (x = 41.02, y = ±16.4, seated cleanly inside z=14.8!)
     for sy in (-1.0, 1.0):
@@ -773,12 +773,9 @@ def build_taihoku_public_hall(bm, target_round=4):
         add_moorish_window(bm, (41.02, sy * 16.4, 4.35), (1, 0), width=1.32, height=2.25,
                            arched=False, n_cols=2, n_rows=3, relief_detail=detail_r5)
 
-    # 2f. 1940 Porte-Cochère 3 Round Circular Medallions + 4 Vertical Recessed Wall Lanterns (photos 11, 48, 57!)
-    for ym in (-5.8, 0.0, 5.8):
-        bo._add_tube_along_pts(bm, [Vector((58.0, ym, 4.72)), Vector((58.14, ym, 4.72))],
-                               0.32, sides=12, mat_idx=6, smooth_spline=False)
+    # 2f. Porte-Cochère 4 Recessed Pale Frosted Lattice Wall Lanterns (exact match to photo 12 & 38 — NO dark circles!)
     for yl in (-8.25, -2.95, 2.95, 8.25):
-        add_wall_lantern(bm, (58.02, yl, 2.55), (1, 0), h=0.92, w=0.38)
+        add_wall_lantern(bm, (58.02, yl, 2.55), (1, 0), h=0.88, w=0.34, mat_iron=5, mat_amber=10)
 
     if r < 3:
         return
@@ -958,18 +955,14 @@ def build_taihoku_public_hall(bm, target_round=4):
     # =======================================================================
     # ROUND 7: ART-DECO ZIGZAG FRIEZE, HORIZONTAL TILE GROOVES, PORTE-COCHÈRE COFFERED CEILING & DOORS
     # =======================================================================
-    # 7a. Art-Deco V-zigzag terracotta frieze bands on stepped wing parapets (1936 photo 57!)
-    add_zigzag_frieze(bm, (33.82, -22.2), (33.82, -18.2), (1, 0), 17.05, height=0.52)
-    add_zigzag_frieze(bm, (33.82, +18.2), (33.82, +22.2), (1, 0), 17.05, height=0.52)
-    add_zigzag_frieze(bm, (26.2, -22.42), (33.8, -22.42), (0, -1), 17.05, height=0.52)
-    add_zigzag_frieze(bm, (33.8, +22.42), (26.2, +22.42), (0, 1), 17.05, height=0.52)
-    add_zigzag_frieze(bm, (26.0, +23.82), (-11.0, +23.82), (0, 1), 16.85, height=0.48)
-    add_zigzag_frieze(bm, (-11.0, -24.42), (26.0, -24.42), (0, -1), 16.85, height=0.48)
+    # 7a. Subtle side-eave Art-Deco geometric frieze ONLY along side aisles (removed protruding front-shoulder zigzags per photo 12!)
+    add_zigzag_frieze(bm, (26.0, +23.82), (-11.0, +23.82), (0, 1), 16.85, height=0.42)
+    add_zigzag_frieze(bm, (-11.0, -24.42), (26.0, -24.42), (0, -1), 16.85, height=0.42)
 
-    # 7b. Horizontal Beitou tile & wash-stone recessed courses on hero East front (NEVER crossing open archways!)
-    # Only on the upper spandrel above the porte-cochère arches (z in [4.55, 5.55]) & solid wall segments!
-    add_horizontal_tile_grooves(bm, (33.80, -22.3), (33.80, +22.3), (1, 0), 11.4, 20.4, pitch=0.72, depth=0.04, mat_idx=0)
-    add_horizontal_tile_grooves(bm, (58.00, -8.8), (58.00, +8.8), (1, 0), 4.55, 5.52, pitch=0.45, depth=0.035, mat_idx=1)
+    # 7b. Non-overlapping horizontal courses on outer stepped wings & 1F wash-stone podium (ZERO coplanar Z-fighting across 3F windows!)
+    add_horizontal_tile_grooves(bm, (33.80, -22.2), (33.80, -18.2), (1, 0), 11.4, 17.2, pitch=0.76, depth=0.03, mat_idx=0)
+    add_horizontal_tile_grooves(bm, (33.80, +18.2), (33.80, +22.2), (1, 0), 11.4, 17.2, pitch=0.76, depth=0.03, mat_idx=0)
+    add_horizontal_tile_grooves(bm, (58.00, -8.8), (58.00, +8.8), (1, 0), 4.55, 5.52, pitch=0.45, depth=0.03, mat_idx=1)
     # Horizontal courses ONLY on the 4 solid porte-cochère piers (never sealing the 3 hollow arches!)
     for py_p, pw_p in [(-8.30, 1.15), (-2.95, 1.32), (2.95, 1.32), (8.30, 1.15)]:
         add_horizontal_tile_grooves(bm, (58.00, py_p - pw_p * 0.5), (58.00, py_p + pw_p * 0.5), (1, 0),
@@ -985,10 +978,10 @@ def build_taihoku_public_hall(bm, target_round=4):
         add_box(bm, 53.25, cy_c, pc_z - 0.30, 8.5, 0.34, 0.28, mat_idx=1)
     for cx_c in (50.6, 53.25, 55.9):
         add_box(bm, cx_c, 0.0, pc_z - 0.30, 0.34, 16.6, 0.28, mat_idx=1)
-    # 3 Grand recessed ceremonial bronze-and-glass entrance doors inside porte-cochère (x = 48.52)
+    # 3 Grand recessed ceremonial bronze-and-glass rectangular entrance doors inside porte-cochère (photo 12 & 27 — neatly below 5.75m ceiling!)
     for yd in (-5.6, 0.0, 5.6):
-        add_moorish_window(bm, (48.52, yd, 2.55), (1, 0), width=2.95, height=4.15,
-                           arched=True, n_cols=4, n_rows=3, relief_detail=True)
+        add_moorish_window(bm, (48.52, yd, 2.25), (1, 0), width=2.95, height=3.65,
+                           arched=False, n_cols=4, n_rows=3, relief_detail=True)
     # Interior glowing porte-cochère sconces (photo 27!)
     for ys in (-5.8, 0.0, 5.8):
         add_wall_lantern(bm, (56.88, ys, 2.65), (-1, 0), h=0.82, w=0.34)
@@ -1007,26 +1000,13 @@ def build_taihoku_public_hall(bm, target_round=4):
     for vy in (-14.0, 0.0, 14.0):
         add_box(bm, -31.2, vy, 21.85, 1.4, 2.2, 0.75, mat_idx=4)
 
-    # 8b. East Plaza Low Stone Planter Curbs (tucked cleanly beside Tier 1 so porte-cochère drive-through arches are 100% open!)
+    # 8b. Clean East Plaza Low Stone Planter Curbs flanking the front steps (matching photo 12 & 38 — removed cluttered curbs/pedestals!)
     for sy_p in (-1.0, 1.0):
         add_box(bm, 45.2, sy_p * 17.2, 0.35, 6.8, 4.6, 0.70, mat_idx=8)
         add_box(bm, 45.2, sy_p * 17.2, 0.74, 7.1, 4.9, 0.14, mat_idx=5)
-        # Art-Deco cylindrical stone pedestal + tall vertical amber glass lantern flanking porte-cochère approach (photo 27!)
-        lx, ly = 51.8, sy_p * 11.4
-        bo._add_lathe(bm, [(0.55, 0.0), (0.55, 0.95), (0.48, 1.05), (0.36, 1.15)],
-                      segments=12, center=Vector((lx, ly, 0.0)), mat_idx=5)
-        add_box(bm, lx, ly, 1.65, 0.42, 0.42, 0.95, mat_idx=10)
-        add_box(bm, lx, ly, 2.18, 0.52, 0.52, 0.12, mat_idx=6)
-    # Front porte-cochère step flanking granite cheek walls & curved driveway curbs (R8 final polish!)
+    # Clean low granite flanking step cheeks (photo 12 & 38!)
     for sy_s in (-1.0, 1.0):
-        add_box(bm, 58.6, sy_s * 9.35, 0.42, 1.85, 0.55, 0.84, mat_idx=5)
-        curb_pts = [
-            Vector((58.8, sy_s * 9.65, 0.14)),
-            Vector((58.2, sy_s * 12.2, 0.14)),
-            Vector((55.0, sy_s * 14.8, 0.14)),
-            Vector((49.0, sy_s * 15.6, 0.14)),
-        ]
-        bo._add_tube_along_pts(bm, curb_pts, 0.15, sides=6, mat_idx=5, smooth_spline=True)
+        add_box(bm, 58.4, sy_s * 9.20, 0.36, 1.45, 0.48, 0.72, mat_idx=5)
 
 
 def render_views(scene, out_dir, prefix, full_10=True, cycles_hero_only=False):

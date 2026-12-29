@@ -53,22 +53,22 @@ def build_pbr_materials():
     on GimoCenter RTX 2060 OptiX AgX with ZERO stretched UVs and ZERO washed-out highlights!
     """
     # (name, sRGB_tint, rough, metal, pbr_folder, scale, mix_fac, bump_str, coat)
-    # 6-COLOR REAL-PHOTO CALIBRATED PALETTE (sampled directly from photo 11, 14, 18 + BOCH heritage specs!)
-    # Neutral midday Taipei sky + TRUE olive-sage-green Beitou defense tiles + warm dark-brown 2F band!
+    # REAL-PHOTO VERIFIED PALETTE (cross-checked across photos 11, 12, 13, 14, 18, 31 & 38!)
+    # Unified warm-olive Beitou defense-color scratch tiles (#9B9379) + pale cream-olive wash-stone (#CBC6A8)!
     specs = [
-        ("Beitou_DefenseTile",  (0.41, 0.45, 0.35), 0.78, 0.00, "red_brick",       0.62, 0.85, 0.82, 0.0),  # 0: 北投淺橄欖綠國防色抓紋面磚 (TRUE G>R>B!)
-        ("WashStone_Podium",    (0.74, 0.74, 0.67), 0.76, 0.00, "washed_stucco",   0.35, 0.75, 0.40, 0.0),  # 1: 1F 淺灰綠米白洗石子 (#c4bdaa)
-        ("Terracotta_Relief",   (0.56, 0.23, 0.14), 0.70, 0.00, "red_brick",       0.75, 0.80, 0.55, 0.0),  # 2: 磚紅陶土壓頂瓦／方勝／鳳梨花磚
-        ("Glazed_GreenTile",    (0.06, 0.34, 0.17), 0.14, 0.05, "black_slate",     0.80, 0.90, 0.32, 0.90), # 3: 亮面深翠綠中式琉璃瓦雨庇
-        ("Roof_SageMetal",      (0.24, 0.43, 0.31), 0.44, 0.32, "oxidized_copper", 0.18, 0.78, 0.34, 0.0),  # 4: 青灰綠站縫金屬大屋頂
-        ("Concrete_Trim",       (0.56, 0.56, 0.50), 0.78, 0.00, "washed_stucco",   0.50, 0.78, 0.35, 0.0),  # 5: 斬石子窗框／線腳
-        ("Bronze_SteelFrame",   (0.08, 0.11, 0.09), 0.34, 0.72, None,              1.00, 1.00, 0.00, 0.0),  # 6: 深墨綠銅／鋼窗框
-        ("Glass_Dark",          (0.03, 0.08, 0.13), 0.05, 0.15, None,              1.00, 1.00, 0.00, 0.90), # 7: 深色反光玻璃
-        ("Granite_Plaza",       (0.42, 0.43, 0.41), 0.82, 0.00, "gray_granite",    0.25, 0.70, 0.40, 0.0),  # 8: 廣場花崗石地坪
+        ("Beitou_DefenseTile",  (0.55, 0.53, 0.42), 0.78, 0.00, "red_brick",       0.65, 0.85, 0.82, 0.0),  # 0: 北投淺綠卡其國防色十三溝面磚 (exact photo 12/31/38!)
+        ("WashStone_Podium",    (0.79, 0.78, 0.66), 0.76, 0.00, "washed_stucco",   0.35, 0.75, 0.38, 0.0),  # 1: 1F 淺灰黃米白方塊洗石子 (exact photo 12/38!)
+        ("Terracotta_Relief",   (0.64, 0.27, 0.16), 0.68, 0.00, "red_brick",       0.75, 0.82, 0.52, 0.0),  # 2: 橘紅筒瓦壓頂／菱形方勝／花磚腰帶
+        ("Glazed_GreenTile",    (0.06, 0.34, 0.17), 0.14, 0.05, "black_slate",     0.80, 0.90, 0.32, 0.90), # 3: 亮面深翠綠中式琉璃瓦雨庇 (photo 18!)
+        ("Roof_SageMetal",      (0.24, 0.42, 0.30), 0.44, 0.32, "oxidized_copper", 0.18, 0.78, 0.34, 0.0),  # 4: 青灰綠站縫金屬大屋頂
+        ("Concrete_Trim",       (0.66, 0.64, 0.54), 0.78, 0.00, "washed_stucco",   0.50, 0.78, 0.32, 0.0),  # 5: 淺米灰斬石子窗框／淺浮雕鳳梨紋
+        ("Bronze_SteelFrame",   (0.16, 0.18, 0.16), 0.42, 0.55, None,              1.00, 1.00, 0.00, 0.0),  # 6: 深灰綠鋼窗框與 2F 雨庇邊緣 (photo 38!)
+        ("Glass_Dark",          (0.04, 0.08, 0.12), 0.05, 0.15, None,              1.00, 1.00, 0.00, 0.90), # 7: 深色反光玻璃
+        ("Granite_Plaza",       (0.45, 0.46, 0.44), 0.82, 0.00, "gray_granite",    0.25, 0.70, 0.38, 0.0),  # 8: 廣場花崗石地坪
         ("Recess_Shadow",       (0.02, 0.02, 0.03), 0.96, 0.00, None,              1.00, 1.00, 0.00, 0.0),  # 9: 深陰影內凹
-        ("Lantern_AmberGlass",  (0.95, 0.78, 0.38), 0.25, 0.00, None,              1.00, 1.00, 0.00, 0.0),  # 10: 暖黃壁燈玻璃
-        ("Stucco_Ceiling",      (0.72, 0.72, 0.66), 0.84, 0.00, "washed_stucco",   0.40, 0.78, 0.22, 0.0),  # 11: 車寄拱頂天花板
-        ("Beitou_2F_DarkBrown", (0.34, 0.26, 0.21), 0.76, 0.00, "red_brick",       0.62, 0.85, 0.80, 0.0),  # 12: 2F 切角陽臺與下段暖褐深棕面磚跳色帶 (#5d4e45!)
+        ("Lantern_AmberGlass",  (0.68, 0.74, 0.78), 0.35, 0.00, None,              1.00, 1.00, 0.00, 0.0),  # 10: 車寄四柱淺藍灰霧面格紋壁燈 (photo 38!)
+        ("Stucco_Ceiling",      (0.78, 0.78, 0.73), 0.84, 0.00, "washed_stucco",   0.40, 0.78, 0.22, 0.0),  # 11: 車寄拱頂天花板
+        ("Beitou_2F_DarkBrown", (0.55, 0.53, 0.42), 0.78, 0.00, "red_brick",       0.65, 0.85, 0.82, 0.0),  # 12: 統一為北投面磚
     ]
 
     mats = []
@@ -88,8 +88,7 @@ def build_pbr_materials():
             bsdf.inputs["Coat Weight"].default_value = coat
             bsdf.inputs["Coat Roughness"].default_value = 0.08
         if name == "Lantern_AmberGlass" and "Emission Color" in bsdf.inputs:
-            bsdf.inputs["Emission Color"].default_value = srgb_to_lin((1.0, 0.78, 0.38))
-            bsdf.inputs["Emission Strength"].default_value = 2.4
+            bsdf.inputs["Emission Strength"].default_value = 0.0  # Daytime frosted blue-grey lattice sconce (photo 38!)
 
         if folder:
             tc = nt.nodes.new("ShaderNodeTexCoord")
