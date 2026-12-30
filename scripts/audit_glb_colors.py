@@ -160,6 +160,64 @@ HISTORICAL_CHECKS = {
         ("Brick_Service", lambda r, g, b, l: r > g > b,
          "Roundhouse service brick must be warm brick"),
     ],
+    "prefectural_hall.glb": [
+        ("Mat_TatsunoRedBrick", lambda r, g, b, l: r > g * 1.30 and r > b * 1.45,
+         "Prefectural Hall Tatsuno brick must be rich red brick"),
+        ("Mat_MansardSlate", lambda r, g, b, l: l < 0.48,
+         "Prefectural Hall Mansard slate must stay dark charcoal"),
+        ("Mat_WhiteStoneTrim", lambda r, g, b, l: 0.50 <= l <= 0.86,
+         "Prefectural Hall white stone trim must stay balanced (not blown out)"),
+    ],
+    "governor_museum.glb": [
+        ("GGM_CopperDome", lambda r, g, b, l: g >= r and g >= b and 0.25 <= l <= 0.70,
+         "Governor Museum copper dome must be oxidized patina green"),
+        ("GGM_CopperRoof", lambda r, g, b, l: g >= r and l < 0.62,
+         "Governor Museum copper roof must be muted patina green"),
+    ],
+    "land_bank_kangyo.glb": [
+        ("LBK_StoneMain", lambda r, g, b, l: 0.35 <= l <= 0.82 and abs(r - b) < 0.22,
+         "Kangyo Bank Maya stone must be calm warm grey/buff stone"),
+        ("LBK_RoofSlate", lambda r, g, b, l: l < 0.48,
+         "Kangyo Bank slate roof must stay dark"),
+    ],
+    "north_gate.glb": [
+        ("NG_RedBrick", lambda r, g, b, l: r > g * 1.30 and r > b * 1.45,
+         "North Gate upper fortress must be Minnan red brick"),
+        ("NG_TileTerra", lambda r, g, b, l: r > g and r > b and l < 0.65,
+         "North Gate roof tiles must be warm terracotta"),
+        ("NG_QilianMid", lambda r, g, b, l: 0.25 <= l <= 0.70,
+         "North Gate Qilian stone base must be mid stone grey-ochre"),
+    ],
+    "futai_mansion.glb": [
+        ("FSM_MansardSlate", lambda r, g, b, l: l < 0.48,
+         "Futai Mansion Mansard slate must be dark charcoal"),
+        ("FSM_StoneArcade", lambda r, g, b, l: 0.30 <= l <= 0.80,
+         "Futai Mansion Qilian stone arcade must be balanced stone"),
+    ],
+    "taipei_guest_house.glb": [
+        ("Slate_Mansard", lambda r, g, b, l: l < 0.46,
+         "Taipei Guest House Mansard slate must be dark blue-grey slate"),
+        ("Copper_Patina", lambda r, g, b, l: g > r and 0.22 <= l <= 0.68,
+         "Taipei Guest House copper patina must be muted green"),
+        ("Stucco_Veranda", lambda r, g, b, l: 0.55 <= l <= 0.86,
+         "Taipei Guest House stucco must be warm balanced cream (not blown out white)"),
+    ],
+    "taihoku_public_hall.glb": [
+        ("Beitou_DefenseTile", lambda r, g, b, l: 0.30 <= l <= 0.72 and r >= b * 1.05,
+         "Public Hall Beitou defense tile must be olive-khaki (not stark white)"),
+        ("WashStone_Podium", lambda r, g, b, l: 0.50 <= l <= 0.86 and r >= b,
+         "Public Hall 1F wash-stone must be warm cream stone"),
+        ("Roof_SageMetal", lambda r, g, b, l: g >= r and l < 0.55,
+         "Public Hall standing-seam roof must be sage green"),
+    ],
+    "broadcasting_station.glb": [
+        ("JFAK_CreamStucco", lambda r, g, b, l: 0.48 <= l <= 0.84 and r >= b,
+         "Broadcasting Station stucco must be warm cream-ochre (not stark white)"),
+        ("JFAK_BeitouBrick", lambda r, g, b, l: r > g and r > b and 0.18 <= l <= 0.62,
+         "Broadcasting Station Beitou brick must be warm brown-terracotta"),
+        ("JFAK_SpanishTile", lambda r, g, b, l: r > g * 1.35 and l < 0.55,
+         "Broadcasting Station Spanish barrel roof tiles must be rich dark terracotta"),
+    ],
 }
 
 
@@ -197,7 +255,7 @@ def main():
         for f in failures:
             print("  [FAIL]", f)
         sys.exit(1)
-    print("GLB COLOR AUDIT PASSED: ALL 7 TIER-S LANDMARKS VERIFIED (0 NODE DROPS, 100% HISTORICAL PALETTE)!")
+    print(f"GLB COLOR AUDIT PASSED: ALL {len([f for f in os.listdir(TIER_S_DIR) if f.endswith('.glb')])} TIER-S LANDMARKS VERIFIED (0 NODE DROPS, 100% HISTORICAL PALETTE & WHITE BALANCE)!")
 
 
 if __name__ == "__main__":

@@ -28,7 +28,8 @@ OUT_DIR = os.path.join(REPO_ROOT, "public/models/tier_s")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 EXCL_KEYWORDS = (
-    "ground", "plaza", "backdrop", "apron", "horizon", "camera", "light", "sun",
+    "ground", "plaza", "backdrop", "apron", "horizon",
+    "lawn", "paving", "asphalt", "sidewalk", "planter", "ground_context",
 )
 
 JOBS = {
@@ -56,6 +57,46 @@ JOBS = {
     "railway_hotel": {
         "blend": os.path.join(REPO_ROOT, "outbox/v5_run/railway_hotel/railway_hotel_r4.blend"),
         "extra_prefixes": ("Hotel_Perimeter_Gate",),
+    },
+    # --- 8 Newly Calibrated & Baked Tier-S Landmarks (Total = 15!) ---
+    "prefectural_hall": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v5_run/prefectural_hall/prefectural_hall_master.blend"),
+        "extra_prefixes": ("TPH_lawn", "TPH_paving"),
+        "max_verts_decimate": 50000,
+        "image_quality": 70,
+    },
+    "governor_museum": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v5_run/governor_museum/governor_museum_master.blend"),
+        "extra_prefixes": ("GGM_lawn", "GGM_paving"),
+    },
+    "land_bank_kangyo": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v5_run/land_bank_kangyo/land_bank_kangyo_master.blend"),
+        "extra_prefixes": ("LBK_road", "LBK_paving", "LBK_asphalt"),
+        "fix_normals_doublesided": True,
+    },
+    "north_gate": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v5_run/north_gate/north_gate_master.blend"),
+        "extra_prefixes": ("NG_lawn", "NG_paving"),
+        "clip": ("NG_qilian_dark", -10.5, 10.5, -8.5, 8.5, 0.05),
+    },
+    "futai_mansion": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v5_run/futai_mansion/futai_mansion_master.blend"),
+        "extra_prefixes": ("FSM_asphalt", "FSM_paving"),
+    },
+    "taipei_guest_house": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v5_run/taipei_guest_house/taipei_guest_house_master.blend"),
+        "extra_prefixes": (),
+        "clip": ("Taipei_Guest_House_1940", -31.8, 31.8, -23.5, 23.5, 0.05),
+        "convert_viewport_srgb": True,
+        "max_verts_decimate": 140000,
+    },
+    "taihoku_public_hall": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v6_public_hall/r06_final_1080p/taihoku_public_hall_v6_final.blend"),
+        "extra_prefixes": ("Plaza_And_Planters",),
+    },
+    "broadcasting_station": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v6_broadcasting_station/taihoku_broadcasting_station_v6_final.blend"),
+        "extra_prefixes": ("Ground_Context",),
     },
 }
 
@@ -154,6 +195,83 @@ def find_primary_uv_mapping(nodes):
         if n.type == "MAPPING":
             return n
     return None
+
+
+def srgb_to_lin_scalar(c: float) -> float:
+    c = max(0.0, min(1.0, float(c)))
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def lin_to_srgb_scalar(c: float) -> float:
+    c = max(0.0, min(1.0, float(c)))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def ensure_principled_white_balance(convert_viewport_srgb=False):
+    """
+    White-balance & PBR safety pass BEFORE Cycles flattening / glTF export:
+      1. Converts any `use_nodes=False` viewport-only materials (e.g. taipei_guest_house)
+         into proper Principled BSDF nodes with sRGB->Linear conversion & realistic PBR roughness.
+      2. Enforces exterior white-balance highlight ceiling (max sRGB <= 0.85 for stucco/stone)
+         so pale classical buildings never blow out stark white under Three.js ACESFilmic!
+    """
+    converted = 0
+    clamped_wb = 0
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.node_tree:
+            mat.use_nodes = True
+            nt = mat.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if not bsdf:
+                nt.nodes.clear()
+                out = nt.nodes.new("ShaderNodeOutputMaterial")
+                bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+                nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+            dc = mat.diffuse_color
+            nl = mat.name.lower()
+            if convert_viewport_srgb:
+                sr, sg, sb = min(0.84, dc[0]), min(0.84, dc[1]), min(0.84, dc[2])
+                # Warm classical stucco white balance (avoid stark chalky white!)
+                if sr > 0.78 and sg > 0.78 and sb > 0.75:
+                    sr, sg, sb = sr * 0.94, sg * 0.93, sb * 0.89
+                lr, lg, lb = srgb_to_lin_scalar(sr), srgb_to_lin_scalar(sg), srgb_to_lin_scalar(sb)
+            else:
+                lr, lg, lb = dc[0], dc[1], dc[2]
+            bsdf.inputs["Base Color"].default_value = (lr, lg, lb, 1.0)
+            if "glass" in nl:
+                bsdf.inputs["Roughness"].default_value = 0.10
+                bsdf.inputs["Metallic"].default_value = 0.18
+            elif "copper" in nl or "bronze" in nl or "iron" in nl:
+                bsdf.inputs["Roughness"].default_value = 0.45
+                bsdf.inputs["Metallic"].default_value = 0.36
+            elif "slate" in nl or "roof" in nl:
+                bsdf.inputs["Roughness"].default_value = 0.78
+                bsdf.inputs["Metallic"].default_value = 0.04
+            else:
+                bsdf.inputs["Roughness"].default_value = max(0.72, min(0.92, float(mat.roughness) if mat.roughness > 0.05 else 0.82))
+                bsdf.inputs["Metallic"].default_value = max(0.0, min(0.08, float(mat.metallic)))
+            converted += 1
+        else:
+            # Also check unlinked Principled BSDF materials for stark-white ACES blowout (>0.86 sRGB)
+            nt = mat.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf and not bsdf.inputs["Base Color"].is_linked:
+                nl = mat.name.lower()
+                if "lamp" not in nl and "globe" not in nl and "gold" not in nl:
+                    c = bsdf.inputs["Base Color"].default_value
+                    sr, sg, sb = lin_to_srgb_scalar(c[0]), lin_to_srgb_scalar(c[1]), lin_to_srgb_scalar(c[2])
+                    mx = max(sr, sg, sb)
+                    if mx > 0.85:
+                        scale = 0.84 / mx
+                        bsdf.inputs["Base Color"].default_value = (
+                            srgb_to_lin_scalar(sr * scale),
+                            srgb_to_lin_scalar(sg * scale),
+                            srgb_to_lin_scalar(sb * scale),
+                            1.0,
+                        )
+                        clamped_wb += 1
+    if converted or clamped_wb:
+        print(f"  [WHITE-BALANCE] Converted {converted} non-node mats; WB-clamped {clamped_wb} overbright mats.")
 
 
 def flatten_material_colors_for_gltf(tile_size=512):
@@ -325,8 +443,145 @@ def flatten_material_colors_for_gltf(tile_size=512):
     print(f"  [COLOR-FLATTEN] Baked {baked_count} complex Cycles materials to direct sRGB glTF textures.")
 
 
-def export_glb(slug: str):
+def has_textured_materials():
+    for mat in bpy.data.materials:
+        if mat.use_nodes and mat.node_tree:
+            for n in mat.node_tree.nodes:
+                if n.type == "TEX_IMAGE" and n.image:
+                    for out in n.outputs:
+                        if out.is_linked:
+                            return True
+    return False
+
+
+def ensure_box_uvs(uv_scale=0.35):
+    """Ensure every mesh with textured materials has clean metric box-projected UVs."""
+    if not has_textured_materials():
+        return
+    generated = 0
+    for obj in bpy.data.objects:
+        if obj.type != "MESH":
+            continue
+        me = obj.data
+        if len(me.uv_layers) > 0:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        uv_layer = bm.loops.layers.uv.new("UVMap")
+        for f in bm.faces:
+            n = f.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            for loop in f.loops:
+                co = loop.vert.co
+                if az >= ax and az >= ay:
+                    u, v = co.x * uv_scale, co.y * uv_scale
+                elif ax >= ay:
+                    u, v = co.y * uv_scale, co.z * uv_scale
+                else:
+                    u, v = co.x * uv_scale, co.z * uv_scale
+                loop[uv_layer].uv = (u, v)
+        bm.to_mesh(me)
+        bm.free()
+        me.update()
+        generated += 1
+    if generated:
+        print(f"  [UV] Generated metric box-projected UVs for {generated} mesh object(s).")
+
+
+def sanitize_nodes_for_gltf():
+    """
+    Fix Cycles-only nodes that break glTF 2.0 WebP export:
+      - Switch BOX-projected textures & Object coords to FLAT + UV coords (after color bake)
+      - Replace ShaderNodeBump(displacement.jpg) with clean NormalMap or remove incompatible Bump
+      - Simplify MapRange roughness chains into direct scalar roughness within [0.04, 0.98]
+    """
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.node_tree:
+            continue
+        nt = mat.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if not bsdf:
+            continue
+        # Remove incompatible ShaderNodeBump feeding Normal (causes Blender 4.2 glTF WebP save crash on displacement jpgs!)
+        n_inp = bsdf.inputs.get("Normal")
+        if n_inp and n_inp.is_linked and n_inp.links[0].from_node.type == "BUMP":
+            bump_node = n_inp.links[0].from_node
+            nt.links.remove(n_inp.links[0])
+            # Try to load matching Poly Haven normal map if displacement image came from assets_pbr/polyhaven
+            if bump_node.inputs["Height"].is_linked:
+                src_n = bump_node.inputs["Height"].links[0].from_node
+                if src_n.type == "TEX_IMAGE" and src_n.image:
+                    src_img_name = src_n.image.name
+                    if "_displacement" in src_img_name:
+                        folder = src_img_name.split("_displacement")[0]
+                        norm_path = os.path.join(REPO_ROOT, "assets_pbr/polyhaven", folder, f"{folder}_normal.jpg")
+                        if os.path.exists(norm_path):
+                            n_img = bpy.data.images.load(norm_path, check_existing=True)
+                            n_img.colorspace_settings.name = "Non-Color"
+                            t_n = nt.nodes.new("ShaderNodeTexImage")
+                            t_n.image = n_img
+                            t_n.projection = "FLAT"
+                            nmap = nt.nodes.new("ShaderNodeNormalMap")
+                            nmap.inputs["Strength"].default_value = 0.45
+                            nt.links.new(t_n.outputs["Color"], nmap.inputs["Color"])
+                            nt.links.new(nmap.outputs["Normal"], n_inp)
+            nt.nodes.remove(bump_node)
+
+        # Simplify MapRange roughness chains (glTF doesn't support MapRange nodes!)
+        r_inp = bsdf.inputs.get("Roughness")
+        if r_inp and r_inp.is_linked and r_inp.links[0].from_node.type == "MAP_RANGE":
+            mr = r_inp.links[0].from_node
+            r_mid = 0.5 * (float(mr.inputs["To Min"].default_value) + float(mr.inputs["To Max"].default_value))
+            nt.links.remove(r_inp.links[0])
+            r_inp.default_value = max(0.04, min(0.98, r_mid))
+
+        # Switch all TEX_IMAGE nodes to FLAT projection & ensure UV coordinate input (no Object coords in glTF)
+        for n in list(nt.nodes):
+            if n.type == "TEX_IMAGE":
+                n.projection = "FLAT"
+            if n.type == "MAPPING" and n.inputs["Vector"].is_linked:
+                lk = n.inputs["Vector"].links[0]
+                if lk.from_node.type == "TEX_COORD" and lk.from_socket.name == "Object":
+                    tc_n = lk.from_node
+                    nt.links.remove(lk)
+                    nt.links.new(tc_n.outputs["UV"], n.inputs["Vector"])
+                    # Keep gentle 2D UV scale for metric box-projected UVs
+                    n.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
+
+
+def optimize_mesh_budget(max_verts_target):
+    """Weld exact co-located vertices & gently decimate ultra-dense meshes to keep GLB <= 10 MB."""
+    if not max_verts_target:
+        return
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    # First weld exact duplicate vertices (0.5mm tolerance) to reclaim massive unindexed bloat
+    for o in meshes:
+        if len(o.data.vertices) < 3000:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
+    total_v = sum(len(o.data.vertices) for o in meshes)
+    if total_v <= max_verts_target:
+        print(f"  [BUDGET] Welded verts -> {total_v:,} (under budget {max_verts_target:,})")
+        return
+    ratio = max(0.55, min(0.88, max_verts_target / float(total_v)))
+    for o in meshes:
+        if len(o.data.vertices) < 5000:
+            continue
+        mod = o.modifiers.new(name="BudgetDecimate", type="DECIMATE")
+        mod.decimate_type = "COLLAPSE"
+        mod.ratio = ratio
+        mod.delimit = {'MATERIAL', 'SEAM'}
+    print(f"  [BUDGET] Welded={total_v:,} -> Decimate ratio={ratio:.2f}")
+
+
+def export_glb(slug: str, image_quality: int = 82):
     out_path = os.path.join(OUT_DIR, f"{slug}.glb")
+    use_uv = has_textured_materials()
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
         filepath=out_path,
@@ -336,8 +591,8 @@ def export_glb(slug: str):
         export_apply=True,
         export_materials="EXPORT",
         export_image_format="WEBP",
-        export_image_quality=82,
-        export_texcoords=True,
+        export_image_quality=image_quality,
+        export_texcoords=use_uv,
         export_normals=True,
         export_tangents=False,
         export_cameras=False,
@@ -360,9 +615,25 @@ def main():
             for o in list(bpy.data.objects):
                 if o.type == "MESH" and o.name == obj_name:
                     clip_mesh_faces_outside(o, x0, x1, y0, y1, drop_ground_z=gz)
+        if cfg.get("fix_normals_doublesided"):
+            for o in bpy.data.objects:
+                if o.type == "MESH":
+                    bm = bmesh.new()
+                    bm.from_mesh(o.data)
+                    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+                    bm.to_mesh(o.data)
+                    bm.free()
+                    o.data.update()
+            for mat in bpy.data.materials:
+                mat.use_backface_culling = False
+            print("  [NORMALS] Recalculated outward normals & enabled doubleSided glTF safety.")
         recenter_scene()
+        ensure_box_uvs(uv_scale=0.35)
+        ensure_principled_white_balance(convert_viewport_srgb=cfg.get("convert_viewport_srgb", False))
         flatten_material_colors_for_gltf(tile_size=512)
-        export_glb(slug)
+        sanitize_nodes_for_gltf()
+        optimize_mesh_budget(cfg.get("max_verts_decimate"))
+        export_glb(slug, image_quality=cfg.get("image_quality", 82))
 
 
 if __name__ == "__main__":
