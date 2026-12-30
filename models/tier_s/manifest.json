@@ -37,6 +37,7 @@
       "slug": "station_3rdgen",
       "file": "station_3rdgen.glb",
       "enabled": true,
+      "eras": ["1940", "1945"],
       "offset": [0, 0, 0],
       "rotationY": 0,
       "scale": 0.97,
@@ -48,6 +49,7 @@
       "slug": "station_2ndgen",
       "file": "station_2ndgen.glb",
       "enabled": true,
+      "eras": ["1938"],
       "offset": [0, 0, 0],
       "rotationY": 0,
       "scale": 1.0,
@@ -68,10 +70,91 @@
       "slug": "railway_hotel",
       "file": "railway_hotel.glb",
       "enabled": true,
+      "eras": ["1938", "1940"],
       "offset": [-2.5, 0, 0],
       "rotationY": -1.570796,
       "scale": 0.70,
       "version": "v5.0-r4-open-u-mansard"
+    },
+    {
+      "landmarkId": "Taihoku_Prefectural_Hall",
+      "slug": "prefectural_hall",
+      "file": "prefectural_hall.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 0.78,
+      "version": "v5.0-master-wb-calibrated"
+    },
+    {
+      "landmarkId": "Governor_General_Museum",
+      "slug": "governor_museum",
+      "file": "governor_museum.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 0.74,
+      "version": "v5.0-master-wb-calibrated"
+    },
+    {
+      "landmarkId": "Land_Bank_Kangyo",
+      "slug": "land_bank_kangyo",
+      "file": "land_bank_kangyo.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 0.80,
+      "version": "v5.0-master-wb-calibrated"
+    },
+    {
+      "landmarkId": "North_Gate_ChengEn",
+      "slug": "north_gate",
+      "file": "north_gate.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 1.0,
+      "version": "v5.0-master-wb-calibrated"
+    },
+    {
+      "landmarkId": "Futai_Street_Mansion",
+      "slug": "futai_mansion",
+      "file": "futai_mansion.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 1.0,
+      "version": "v5.0-master-wb-calibrated"
+    },
+    {
+      "landmarkId": "Taipei_Guest_House",
+      "slug": "taipei_guest_house",
+      "file": "taipei_guest_house.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 1.0,
+      "version": "v5.0-r10-wb-calibrated"
+    },
+    {
+      "landmarkId": "Taihoku_Public_Hall",
+      "slug": "taihoku_public_hall",
+      "file": "taihoku_public_hall.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 0.62,
+      "version": "v6.1-front-fixed-wb-calibrated"
+    },
+    {
+      "landmarkId": "Taihoku_Broadcasting_Station",
+      "slug": "broadcasting_station",
+      "file": "broadcasting_station.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 1.0,
+      "version": "v6.0-1931-jfak-2060-verified"
     }
   ]
 }
