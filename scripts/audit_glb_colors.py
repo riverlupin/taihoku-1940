@@ -218,6 +218,14 @@ HISTORICAL_CHECKS = {
         ("JFAK_SpanishTile", lambda r, g, b, l: r > g * 1.35 and l < 0.55,
          "Broadcasting Station Spanish barrel roof tiles must be rich dark terracotta"),
     ],
+    "governor_general.glb": [
+        ("GG_TatsunoRedBrick", lambda r, g, b, l: r > g * 1.45 and r > b * 1.60 and 0.16 <= l <= 0.52,
+         "Governor-General Tatsuno red brick must be rich historical red brick"),
+        ("GG_WhiteStoneBand", lambda r, g, b, l: 0.55 <= l <= 0.86 and abs(r - b) < 0.14,
+         "Governor-General white stone bands must be warm balanced light stone (not stark blowout)"),
+        ("GG_OxidizedCopper", lambda r, g, b, l: g > r * 1.15 and 0.30 <= l <= 0.72,
+         "Governor-General oxidized copper roof must be muted verdigris green"),
+    ],
 }
 
 

@@ -98,6 +98,12 @@ JOBS = {
         "blend": os.path.join(REPO_ROOT, "outbox/v6_broadcasting_station/taihoku_broadcasting_station_v6_final.blend"),
         "extra_prefixes": ("Ground_Context",),
     },
+    "governor_general": {
+        "blend": os.path.join(REPO_ROOT, "outbox/v6_governor_general/taihoku_governor_general_v6_final.blend"),
+        "extra_prefixes": ("Ground_Context",),
+        "max_verts_decimate": 62000,
+        "image_quality": 66,
+    },
 }
 
 

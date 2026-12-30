@@ -155,6 +155,16 @@
       "rotationY": 0,
       "scale": 1.0,
       "version": "v6.0-1931-jfak-2060-verified"
+    },
+    {
+      "landmarkId": "Governor_General_Office_Tower",
+      "slug": "governor_general",
+      "file": "governor_general.glb",
+      "enabled": true,
+      "offset": [0, 0, 0],
+      "rotationY": 0,
+      "scale": 1.0,
+      "version": "v6.0-1940-original-twin-domes-2060-verified"
     }
   ]
 }
