@@ -22,6 +22,13 @@ import {
   computeHermiteEase,
   getEraConfig,
 } from './spatialData';
+import {
+  DEFAULT_FOV_DEG,
+  MAX_FOV_DEG,
+  MIN_FOV_DEG,
+  fovToZoomFactor,
+  type VirtualNavInput,
+} from './explorerControls';
 import type {
   EngineStats,
   EraId,
@@ -62,6 +69,7 @@ export interface EngineCallbacks {
   onPortalDragRelease: () => void;
   onLabelsUpdate: (labels: ProjectedLabel[]) => void;
   onStatsReady: (stats: EngineStats) => void;
+  onZoomChange?: (zoomFactor: number) => void;
 }
 
 export class TaihokuEngine {
@@ -97,7 +105,7 @@ export class TaihokuEngine {
   private currentLighting: LightingMode = 'day';
   private skyDomeMat: THREE.ShaderMaterial;
   private overlays: OverlayState = {
-    showCho1940: true,
+    showCho1940: false,
     showModernRoads: false,
     showLodRings: false,
   };
@@ -115,9 +123,18 @@ export class TaihokuEngine {
   private pointerDownPos = { x: 0, y: 0 };
   private isPointerDown = false;
   private keysDown = new Set<string>();
+  private virtualNav: VirtualNavInput = {
+    forward: 0,
+    vertical: 0,
+    yaw: 0,
+    pitch: 0,
+    zoomRate: 0,
+    zoomActive: false,
+  };
+  private lastReportedZoom = 1.0;
   private readonly _walkFwd = new THREE.Vector3();
-  private readonly _walkRight = new THREE.Vector3();
   private readonly _walkMove = new THREE.Vector3();
+  private readonly _lookDir = new THREE.Vector3();
 
   // Scratch vectors (zero GC allocations inside render loop)
   private readonly _ndc = new THREE.Vector2();
@@ -270,12 +287,13 @@ export class TaihokuEngine {
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.target.set(...initialBm.target);
-    this.controls.enableDamping = !this.isSoftwareGl;
-    this.controls.dampingFactor = 0.06;
-    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.enableDamping = false;
+    this.controls.maxPolarAngle = Math.PI * 0.92;
     this.controls.minDistance = 4.0;
     this.controls.maxDistance = 1480;
-    this.controls.update();
+    // DualStickExplorer owns touch/pointer exploration controls without OrbitControls gesture conflict
+    this.controls.enabled = false;
+    this.camera.lookAt(this.controls.target);
 
     // Cancel scripted camera flight immediately when user begins manual orbit
     this.controls.addEventListener('start', () => {
@@ -424,6 +442,63 @@ export class TaihokuEngine {
 
   public getLoadedTierSModels(): string[] {
     return this.landmarkRegistry.getLoadedGlbIds();
+  }
+
+  public setVirtualNavInput(input: VirtualNavInput) {
+    this.virtualNav = input;
+    const active =
+      Math.abs(input.forward) > 0.001 ||
+      Math.abs(input.vertical) > 0.001 ||
+      Math.abs(input.yaw) > 0.001 ||
+      Math.abs(input.pitch) > 0.001 ||
+      Math.abs(input.zoomRate) > 0.001;
+    if (active && this.flight) {
+      this.flight.active = false;
+    }
+  }
+
+  public adjustZoomByFovDelta(fovDelta: number) {
+    if (this.flight) this.flight.active = false;
+    const nextFov = THREE.MathUtils.clamp(this.camera.fov + fovDelta, MIN_FOV_DEG, MAX_FOV_DEG);
+    if (Math.abs(nextFov - this.camera.fov) > 0.01) {
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+      this.emitZoomIfChanged();
+    }
+  }
+
+  public resetZoom() {
+    this.camera.fov = DEFAULT_FOV_DEG;
+    this.camera.updateProjectionMatrix();
+    this.emitZoomIfChanged();
+  }
+
+  private emitZoomIfChanged() {
+    const z = fovToZoomFactor(this.camera.fov);
+    if (Math.abs(z - this.lastReportedZoom) >= 0.02) {
+      this.lastReportedZoom = z;
+      this.callbacks.onZoomChange?.(z);
+    }
+  }
+
+  public pickLandmarkAtClientPoint(clientX: number, clientY: number) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    this._ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(this._ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.interactables, false);
+    if (hits.length > 0) {
+      const lmId = hits[0].object.userData?.landmarkId as string | undefined;
+      if (lmId) {
+        const rec = this.landmarkMap.get(lmId) || null;
+        this.callbacks.onSelectLandmark(rec);
+        return;
+      }
+    }
+    this.callbacks.onSelectLandmark(null);
   }
 
   public setEra(era: EraId) {
@@ -651,8 +726,31 @@ export class TaihokuEngine {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
+    if (
+      [
+        'w',
+        'a',
+        's',
+        'd',
+        'q',
+        'e',
+        'c',
+        ' ',
+        'arrowup',
+        'arrowdown',
+        'arrowleft',
+        'arrowright',
+        'shift',
+        '=',
+        '+',
+        '-',
+        '_',
+      ].includes(k)
+    ) {
       this.keysDown.add(k);
+      if (this.flight) this.flight.active = false;
+    } else if (k === '0') {
+      this.resetZoom();
     }
   };
 
@@ -828,32 +926,94 @@ export class TaihokuEngine {
       if (Math.abs(nextFov - this.camera.fov) > 0.05) {
         this.camera.fov = nextFov;
         this.camera.updateProjectionMatrix();
+        this.emitZoomIfChanged();
       }
       if (rawT >= 1) {
         this.flight.active = false;
       }
     }
 
-    // 1B. Smooth WASD / Arrow-Key pedestrian street-walking navigation (moves camera + orbit target together in XZ!)
-    if (this.keysDown.size > 0 && (!this.flight || !this.flight.active)) {
-      this.camera.getWorldDirection(this._walkFwd);
-      this._walkFwd.y = 0;
-      if (this._walkFwd.lengthSq() > 1e-6) {
-        this._walkFwd.normalize();
-        this._walkRight.set(-this._walkFwd.z, 0, this._walkFwd.x);
-        this._walkMove.set(0, 0, 0);
-        if (this.keysDown.has('w') || this.keysDown.has('arrowup')) this._walkMove.add(this._walkFwd);
-        if (this.keysDown.has('s') || this.keysDown.has('arrowdown')) this._walkMove.sub(this._walkFwd);
-        if (this.keysDown.has('d') || this.keysDown.has('arrowright')) this._walkMove.add(this._walkRight);
-        if (this.keysDown.has('a') || this.keysDown.has('arrowleft')) this._walkMove.sub(this._walkRight);
-        if (this._walkMove.lengthSq() > 0) {
-          const speed = this.keysDown.has('shift') ? 28.0 : 11.5;
-          this._walkMove.normalize().multiplyScalar(speed * dt);
-          this.camera.position.add(this._walkMove);
-          this.controls.target.add(this._walkMove);
+    // 1B. Unified Dual-Joystick + Keyboard First-Person Exploration Navigation
+    // Left stick: ↑前 ↓後 ←上(升) →下(降); Right stick: ↑抬頭 ↓低頭 ←左轉 →右轉; Dual spread/pinch: 放大/縮小
+    const nav = this.virtualNav;
+    const keyFwd = (this.keysDown.has('w') ? 1 : 0) - (this.keysDown.has('s') ? 1 : 0);
+    const keyVert =
+      (this.keysDown.has('q') || this.keysDown.has(' ') ? 1 : 0) -
+      (this.keysDown.has('e') || this.keysDown.has('c') ? 1 : 0);
+    const keyYaw =
+      (this.keysDown.has('a') || this.keysDown.has('arrowleft') ? 1 : 0) -
+      (this.keysDown.has('d') || this.keysDown.has('arrowright') ? 1 : 0);
+    const keyPitch =
+      (this.keysDown.has('arrowup') ? 1 : 0) - (this.keysDown.has('arrowdown') ? 1 : 0);
+    const keyZoom =
+      (this.keysDown.has('=') || this.keysDown.has('+') ? 1 : 0) -
+      (this.keysDown.has('-') || this.keysDown.has('_') ? 1 : 0);
+
+    const fwdAmt = THREE.MathUtils.clamp(nav.forward + keyFwd, -1, 1);
+    const vertAmt = THREE.MathUtils.clamp(nav.vertical + keyVert, -1, 1);
+    const yawAmt = THREE.MathUtils.clamp(nav.yaw + keyYaw, -1, 1);
+    const pitchAmt = THREE.MathUtils.clamp(nav.pitch + keyPitch, -1, 1);
+    const zoomAmt = THREE.MathUtils.clamp(nav.zoomRate + keyZoom, -1, 1);
+
+    const hasExplorerInput =
+      Math.abs(fwdAmt) > 0.001 ||
+      Math.abs(vertAmt) > 0.001 ||
+      Math.abs(yawAmt) > 0.001 ||
+      Math.abs(pitchAmt) > 0.001 ||
+      Math.abs(zoomAmt) > 0.001;
+
+    if (hasExplorerInput && (!this.flight || !this.flight.active)) {
+      this._lookDir.subVectors(this.controls.target, this.camera.position);
+      const lookDist = THREE.MathUtils.clamp(this._lookDir.length(), 12, 160);
+      if (this._lookDir.lengthSq() > 1e-6) {
+        this._lookDir.normalize();
+      } else {
+        this._lookDir.set(0, 0, -1);
+      }
+
+      let yaw = Math.atan2(this._lookDir.x, this._lookDir.z);
+      let pitch = Math.asin(THREE.MathUtils.clamp(this._lookDir.y, -0.999, 0.999));
+
+      // Smooth angular rates (slightly slower when zoomed into telephoto)
+      const zoomScale = this.camera.fov / DEFAULT_FOV_DEG;
+      const yawSpeed = 1.38 * zoomScale;
+      const pitchSpeed = 1.02 * zoomScale;
+      yaw += yawAmt * yawSpeed * dt;
+      pitch = THREE.MathUtils.clamp(pitch + pitchAmt * pitchSpeed * dt, -1.36, 1.24);
+
+      const cosP = Math.cos(pitch);
+      this._lookDir.set(Math.sin(yaw) * cosP, Math.sin(pitch), Math.cos(yaw) * cosP);
+
+      // Altitude-adaptive translation speed: comfortable walking at street level, fluid drone flight up high
+      const boost = this.keysDown.has('shift') ? 2.1 : 1.0;
+      const alt = Math.max(1.7, this.camera.position.y);
+      const moveSpeed = THREE.MathUtils.clamp(13.0 + alt * 0.42, 13.0, 92.0) * boost;
+      const vertSpeed = THREE.MathUtils.clamp(10.0 + alt * 0.30, 10.0, 60.0) * boost;
+
+      // Horizontal forward/backward never degrades even when pitched sharply up/down
+      this._walkFwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+      this._walkMove.copy(this._walkFwd).multiplyScalar(fwdAmt * moveSpeed * dt);
+      this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x + this._walkMove.x, -1250, 1250);
+      this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z + this._walkMove.z, -1250, 1250);
+      this.camera.position.y = THREE.MathUtils.clamp(this.camera.position.y + vertAmt * vertSpeed * dt, 1.7, 420);
+
+      this.controls.target.copy(this.camera.position).addScaledVector(this._lookDir, lookDist);
+
+      if (Math.abs(zoomAmt) > 0.001) {
+        const nextFov = THREE.MathUtils.clamp(
+          this.camera.fov - zoomAmt * 28.0 * dt,
+          MIN_FOV_DEG,
+          MAX_FOV_DEG
+        );
+        if (Math.abs(nextFov - this.camera.fov) > 0.01) {
+          this.camera.fov = nextFov;
+          this.camera.updateProjectionMatrix();
+          this.emitZoomIfChanged();
         }
       }
     }
+
+    this.camera.lookAt(this.controls.target);
 
     // 2. Gentle Roundhouse Turntable rotation, 1940s Left-Hand Traffic & 1945 Air Raid Smoke Plumes
     this.coreLandmarks.roundhouseTurntable.rotation.y = Math.sin(this.elapsedTotal * 0.14) * 0.55;
@@ -872,7 +1032,9 @@ export class TaihokuEngine {
       }
     }
 
-    this.controls.update();
+    if (this.controls.enabled) {
+      this.controls.update();
+    }
 
     // Animate drifting FBM clouds & keep sun shadow frustum tightly fitted around focus target (texel-snapped)
     if (this.skyDomeMat.uniforms?.uTime) {

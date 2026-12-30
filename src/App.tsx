@@ -4,18 +4,18 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TaihokuEngine } from './engine/TaihokuEngine';
-import { CAMERA_BOOKMARKS, PHOTO_PORTALS } from './engine/spatialData';
+import { CAMERA_BOOKMARKS } from './engine/spatialData';
+import type { VirtualNavInput } from './engine/explorerControls';
 import type {
   EngineStats,
   EraId,
   LandmarkRecord,
   LightingMode,
   OverlayState,
-  PhotoPortal,
   ProjectedLabel,
 } from './engine/types';
-import { MuseumHUD } from './components/MuseumHUD';
-import { PhotoPortalOverlay } from './components/PhotoPortalOverlay';
+import { DualStickExplorer } from './components/DualStickExplorer';
+import { MinimalLeftRail } from './components/MinimalLeftRail';
 import { LandmarkPlacard } from './components/LandmarkPlacard';
 
 export default function App() {
@@ -26,15 +26,14 @@ export default function App() {
   const [lighting, setLighting] = useState<LightingMode>('day');
   const [activeBookmark, setActiveBookmark] = useState<string>(CAMERA_BOOKMARKS[0].id);
   const [overlays, setOverlays] = useState<OverlayState>({
-    showCho1940: true,
+    showCho1940: false,
     showModernRoads: false,
     showLodRings: false,
   });
-  const [activePortal, setActivePortal] = useState<PhotoPortal | null>(null);
-  const [portalCameraUnlocked, setPortalCameraUnlocked] = useState(false);
   const [selectedLandmark, setSelectedLandmark] = useState<LandmarkRecord | null>(null);
   const [labels, setLabels] = useState<ProjectedLabel[]>([]);
   const [stats, setStats] = useState<EngineStats | null>(null);
+  const [zoomFactor, setZoomFactor] = useState<number>(1.0);
 
   // Mount Three.js engine once in isolated container (React state updates never tear down WebGL)
   useEffect(() => {
@@ -46,14 +45,16 @@ export default function App() {
         setSelectedLandmark(landmark);
       },
       onPortalDragRelease: () => {
-        // Never close the photo overlay on drag — let the user freely orbit/fine-tune while comparing!
-        setPortalCameraUnlocked(true);
+        // Legacy callback kept no-op for engine interface compatibility
       },
       onLabelsUpdate: (nextLabels) => {
         setLabels(nextLabels);
       },
       onStatsReady: (nextStats) => {
         setStats(nextStats);
+      },
+      onZoomChange: (nextZoom) => {
+        setZoomFactor(nextZoom);
       },
     });
     engineRef.current = engine;
@@ -75,60 +76,44 @@ export default function App() {
   }, []);
 
   const handleBookmarkSelect = useCallback((id: string) => {
-    setActivePortal(null);
     setActiveBookmark(id);
-    engineRef.current?.releasePhotoPortal();
+    setSelectedLandmark(null);
     engineRef.current?.flyToBookmark(id);
   }, []);
 
   const handleOverlaysChange = useCallback((next: OverlayState) => {
-    setOverlays(next);
-    engineRef.current?.setOverlays(next);
-  }, []);
-
-  const handleOpenPortal = useCallback(
-    (portal: PhotoPortal) => {
-      if (portal.id === 'portal_bus_1935') {
-        setEra('1938');
-        engineRef.current?.setEra('1938');
-      } else if (
-        era === '1945' ||
-        (era === '1938' &&
-          (portal.id === 'portal_station_1948' || portal.id === 'portal_executive_yuan'))
-      ) {
-        setEra('1940');
-        engineRef.current?.setEra('1940');
-      }
-      setSelectedLandmark(null);
-      setPortalCameraUnlocked(false);
-      setActivePortal(portal);
-      engineRef.current?.alignToPhotoPortal(portal);
-    },
-    [era]
-  );
-
-  const handleRealignPortal = useCallback((portal: PhotoPortal) => {
-    setPortalCameraUnlocked(false);
-    engineRef.current?.alignToPhotoPortal(portal);
-  }, []);
-
-  const handleClosePortal = useCallback(() => {
-    setActivePortal(null);
-    setPortalCameraUnlocked(false);
-    engineRef.current?.releasePhotoPortal();
+    const pure1940: OverlayState = {
+      showCho1940: next.showCho1940,
+      showModernRoads: false,
+      showLodRings: false,
+    };
+    setOverlays(pure1940);
+    engineRef.current?.setOverlays(pure1940);
   }, []);
 
   const handleSelectLandmarkFromDirectory = useCallback((lm: LandmarkRecord) => {
-    setActivePortal(null);
     setSelectedLandmark(lm);
-    engineRef.current?.releasePhotoPortal();
     engineRef.current?.flyToLandmark(lm.id);
   }, []);
 
   const handleFocusLandmark = useCallback((id: string) => {
-    setActivePortal(null);
-    engineRef.current?.releasePhotoPortal();
     engineRef.current?.flyToLandmark(id);
+  }, []);
+
+  const handleNavInput = useCallback((input: VirtualNavInput) => {
+    engineRef.current?.setVirtualNavInput(input);
+  }, []);
+
+  const handlePinchZoomDelta = useCallback((fovDelta: number) => {
+    engineRef.current?.adjustZoomByFovDelta(fovDelta);
+  }, []);
+
+  const handleTapCanvas = useCallback((clientX: number, clientY: number) => {
+    engineRef.current?.pickLandmarkAtClientPoint(clientX, clientY);
+  }, []);
+
+  const handleResetZoom = useCallback(() => {
+    engineRef.current?.resetZoom();
   }, []);
 
   return (
@@ -139,67 +124,59 @@ export default function App() {
       data-worker-ready={stats?.workerReady ? 'true' : 'false'}
     >
       {/* Isolated WebGL Viewport Container */}
-      <div ref={canvasMountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div ref={canvasMountRef} className="w-full h-full" />
 
-      {/* Projected 1940 町名 / Modern Road Labels Layer */}
-      {!activePortal && labels.length > 0 && (
-        <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
+      {/* Optional 1940 町名 Projected Labels (only when toggled on inside left menu) */}
+      {labels.length > 0 && (
+        <div className="fixed inset-0 z-[5] pointer-events-none overflow-hidden">
           {labels.map((lb) => (
             <div
               key={lb.id}
               className="absolute -translate-x-1/2 -translate-y-1/2 text-center"
               style={{ left: `${lb.x}px`, top: `${lb.y}px` }}
             >
-              <div className="px-2 py-0.5 bg-[#141618]/82 border border-[#ede9df]/18 rounded text-[11px] font-medium text-[#f3efe6] whitespace-nowrap shadow">
+              <div className="px-2 py-0.5 bg-[#141618]/75 border border-[#ede9df]/18 rounded text-[11px] font-medium text-[#f3efe6] whitespace-nowrap shadow">
                 {lb.text}
               </div>
-              {lb.subtext && (
-                <div className="text-[10px] text-[#e6dfd2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] mt-0.5 whitespace-nowrap">
-                  {lb.subtext}
-                </div>
-              )}
             </div>
           ))}
         </div>
       )}
 
-      {/* Optical Historical Photo Portal Comparison Overlay */}
-      {activePortal && (
-        <PhotoPortalOverlay
-          portals={PHOTO_PORTALS}
-          activePortal={activePortal}
-          cameraUnlocked={portalCameraUnlocked}
-          onSelectPortal={handleOpenPortal}
-          onRealignCamera={handleRealignPortal}
-          onClose={handleClosePortal}
-        />
-      )}
+      {/* Dual Translucent Floating Virtual Joysticks + Spread/Pinch Zoom (auto-vanishes on release) */}
+      <DualStickExplorer
+        deviceTier={stats?.deviceTier}
+        zoomFactor={zoomFactor}
+        onNavInput={handleNavInput}
+        onPinchZoomDelta={handlePinchZoomDelta}
+        onTapCanvas={handleTapCanvas}
+      />
 
-      {/* Clicked Landmark Archival Placard */}
-      {selectedLandmark && !activePortal && (
+      {/* Minimal Clicked Landmark Card (no modern comparison UI) */}
+      {selectedLandmark && (
         <LandmarkPlacard
           landmark={selectedLandmark}
           onFocusLandmark={handleFocusLandmark}
-          onCompareOldPhoto={handleOpenPortal}
           onClose={() => setSelectedLandmark(null)}
         />
       )}
 
-      {/* Museum Exhibition HUD & Collapsible Bottom Dock */}
-      <MuseumHUD
+      {/* Tiny Collapsed Left Rail Menu (expands only when tapped) */}
+      <MinimalLeftRail
         era={era}
         lighting={lighting}
         activeBookmark={activeBookmark}
         overlays={overlays}
-        activePortal={activePortal}
-        selectedLandmark={selectedLandmark}
+        zoomFactor={zoomFactor}
         onEraChange={handleEraChange}
         onLightingChange={handleLightingChange}
         onBookmarkSelect={handleBookmarkSelect}
         onOverlaysChange={handleOverlaysChange}
-        onOpenPortal={handleOpenPortal}
         onSelectLandmarkFromDirectory={handleSelectLandmarkFromDirectory}
+        onResetZoom={handleResetZoom}
       />
+
+      {/* Future UI Slot Reserved: Narration Audio Playback Button & Story Text Bar */}
     </main>
   );
 }

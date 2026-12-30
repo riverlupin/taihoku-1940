@@ -6,9 +6,12 @@
   #root {
     width: 100%;
     height: 100%;
+    height: 100dvh;
     margin: 0;
     padding: 0;
     overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
     font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: #121314;
     color: #ede9df;
