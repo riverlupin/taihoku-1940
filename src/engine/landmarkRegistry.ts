@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { resolveAssetUrl } from './assetUrl';
 import { fingerprintBytes } from './deviceProfile';
+import { applyJapaneseAgingShader } from './weatheringShader';
 import { LANDMARKS } from './spatialData';
 import type { EraId, LandmarkRecord, LodTier } from './types';
 
@@ -527,6 +528,8 @@ export class LandmarkRegistry {
               std.roughness = Math.max(0.04, Math.min(0.98, std.roughness));
             }
             std.envMapIntensity = std.roughness < 0.35 || std.metalness > 0.4 ? 1.05 : 0.72;
+            // Apply lightweight World-Space Pre-War Japanese Masonry Aging shader (0 extra VRAM)
+            applyJapaneseAgingShader(std);
           }
         }
       }

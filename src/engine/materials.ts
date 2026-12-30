@@ -3,6 +3,7 @@ import { PBR_PALETTE } from './spatialData';
 import type { MaterialId } from './types';
 import { synthesizeMaterialBuffers, type WorkerTexturePayload } from './pbrWorker';
 import { resolveAssetUrl } from './assetUrl';
+import { applyJapaneseAgingShader } from './weatheringShader';
 
 /** Verified photo-referenced AI-generated architectural & urban PBR texture assets */
 export const GENERATED_TEXTURE_PATHS = {
@@ -73,6 +74,10 @@ export function createMaterialLibrary(): MaterialLibrary {
       metalness: spec.metalness,
       bumpScale: spec.bumpScale,
     });
+    pbr[id].name = `PBR_${id}`;
+    if (id !== 'busGreen' && id !== 'asphalt1940' && id !== 'railBallast') {
+      applyJapaneseAgingShader(pbr[id]);
+    }
   });
 
   // Load 6 photo-referenced architectural & urban textures via single-fetch image cache
@@ -204,6 +209,21 @@ export function createMaterialLibrary(): MaterialLibrary {
       metalness: 0.02,
     }),
   };
+
+  // Apply subtle World-Space Japanese Masonry Aging across shophouses & historic street facades
+  for (const key of [
+    'stationFacade',
+    'cityHallFacade',
+    'tatsunoFacade',
+    'shophouseBrick',
+    'shophouseOchre',
+    'shophouseTerrazzo',
+    'kawaraRoof',
+    'hinokiDormWall',
+  ] as const) {
+    photo[key].name = `Photo_${key}`;
+    applyJapaneseAgingShader(photo[key]);
+  }
 
   const windowDay = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#1A242D'),

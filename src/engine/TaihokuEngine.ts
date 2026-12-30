@@ -29,6 +29,7 @@ import {
   fovToZoomFactor,
   type VirtualNavInput,
 } from './explorerControls';
+import { applyJapaneseAgingToSubtree, setGlobalWeatheringStrength } from './weatheringShader';
 import type {
   EngineStats,
   EraId,
@@ -358,6 +359,10 @@ export class TaihokuEngine {
     this.landmarkRegistry.indexSceneGraph(this.coreLandmarks.group);
     this.landmarkRegistry.indexSceneGraph(this.outerLandmarks.group);
 
+    // Apply unified World-Space Pre-War Japanese Masonry Aging to all procedural landmarks & shophouses
+    applyJapaneseAgingToSubtree(this.coreLandmarks.group);
+    applyJapaneseAgingToSubtree(this.outerLandmarks.group);
+
     this.scene.add(
       this.urbanBase.group,
       this.coreLandmarks.group,
@@ -442,6 +447,10 @@ export class TaihokuEngine {
 
   public getLoadedTierSModels(): string[] {
     return this.landmarkRegistry.getLoadedGlbIds();
+  }
+
+  public setWeatheringStrength(strength: number): void {
+    setGlobalWeatheringStrength(strength);
   }
 
   public setVirtualNavInput(input: VirtualNavInput) {
